@@ -13,6 +13,17 @@ Statuses:
 
 ---
 
+## [Unreleased]
+
+### Fixed
+- **`bench/version_match.mjs`: fivefold repetition was detected at the 4th occurrence.** The harness pushed the position *after* each move into the repetition stack, while `Position.status()` already counts the current position (+1), so the current position was counted twice (the engine's own `play()` pushes the position it leaves, which is correct). Games ended as "draw, fivefold repetition" one occurrence early; on a game that was replayed independently the 4th occurrence was at ply 166 and the 5th never came within 200 plies. This is the cause of the higher repetition-draw rate of the UCI harness compared with `bench/match.mjs` that was open since the `ucinewgame` fix. Now the position is pushed before the move.
+- Check, same engine against itself, depth 5, 20 openings × 2 colours, 240-ply cap: before the fix UCI harness 11W 18D 11L (18 fivefold); after the fix 14W 12D 14L (8 fivefold, 4 at the ply cap), **identical to `bench/match.mjs`** on the same openings (14W 12D 14L, 8 fivefold, 4 capped).
+
+### Notes
+- Every earlier A/B run made with `bench/version_match.mjs` (UCI, e.g. the "strict no-cycle" notes) counted repetition draws too early. That removes games that could have been decisive and pulls the score toward 50%: the measured differences were, if anything, understated, and their intervals are about the sample size actually played. They are not invalidated, but they should not be pooled with runs from `bench/match.mjs` or from the fixed harness without saying so.
+
+---
+
 ## [3.0.17] — 2026-11-26 (consolidation, candidate)
 
 Consolidation of two lines that diverged at f3029ca: the release line `main` (v3.0.16.0: field dynamics, perf micro-opts, default-off hooks) and the strength line (`v3.0.16` branch, listed below as [3.0.16 strength line]). Engine files `search.mjs`, `core.mjs`, `evaluate.mjs`, `index.mjs` come from the strength line (its measured gain, +49 Elo at 400 ms/move vs 8bdc3f4, applies to them); from `main` were taken `field.mjs` and the FD hooks (`eval.fdAttackWeight`, `fdPinDiscount`, `fdPressure`, `pos.attackWeight`; all default off). See the entry [3.0.17 merge notes] for what was not ported.

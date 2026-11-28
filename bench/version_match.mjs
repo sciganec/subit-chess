@@ -110,7 +110,9 @@ function readOpenings(file) {
 
 async function oneGame(a, b, startFen, aWhite, depth, maxPlies = 240) {
   const pos = Position.fromFEN(startFen);
-  pos.pushRep();
+  // The repetition stack holds the positions *left behind* (what Engine.play() does): status() counts the
+  // current position itself (+1), so pushing the position after the move counted it twice and ended games
+  // by 'fivefold repetition' at the 4th occurrence.
   const moves = [];
   // a fresh game: clear transposition table and history in both engines (stale state carried between games)
   a.send('ucinewgame'); b.send('ucinewgame'); await ready(a); await ready(b);
@@ -127,8 +129,8 @@ async function oneGame(a, b, startFen, aWhite, depth, maxPlies = 240) {
     }
     const move = pos.legalMoves().find((candidate) => moveToUci(candidate) === uci);
     if (move === undefined) throw new Error(`illegal ${uci} from ${engine.name} at ply ${ply}`);
-    const undo = pos.makeMove(move);
     pos.pushRep();
+    const undo = pos.makeMove(move);
     moves.push(uci);
     const state = pos.status();
     if (state?.over) return { result: state.result, reason: state.reason || 'terminal', plies: moves.length };
