@@ -13,6 +13,11 @@ Statuses:
 
 ---
 
+## [Unreleased] (cont.) — NN-eval pipeline (tooling only, negative result)
+- `bench/nn/gen.mjs`, `prep.mjs`, `train.py`: self-play data (depth-5 labels + result), numpy trainer (768→H→1 clipped ReLU), held-out comparison vs the handcrafted `evaluateFast` through a fitted sigmoid.
+- Measured on 71.7k positions (H=64, 30 epochs): held-out MSE net **0.0144** vs handcrafted **0.0062** (constant predictor 0.0497); train MSE 0.002 → strong overfit. Not integrated, no match run.
+- Caveat: labels are search scores of the same handcrafted eval, so the baseline is favoured. A fair test needs ≫1M positions and labels not derived from the baseline.
+
 ## [Unreleased] — bench fix: UCI harness repetition
 
 ### Fixed
