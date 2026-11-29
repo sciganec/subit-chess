@@ -1,7 +1,7 @@
 # Release Manifest Draft (Gate 1)
 
-**Status:** draft proposal. **Not implemented. Not a release certification.**
-**Purpose:** close ROADMAP Gate 1 gap by defining a dedicated release manifest artifact/file.
+**Status:** standalone generator implemented. **Not wired into CI/release. Not a release certification.**
+**Purpose:** close the ROADMAP Gate 1 gap by defining a dedicated release manifest artifact/file.
 
 ## Goal
 
@@ -63,9 +63,18 @@ For each release/tag candidate, produce a machine-readable manifest capturing:
 }
 ```
 
-## Integration notes (draft)
+## Implemented standalone (2026-11-29)
 
-- CI release job already computes artifact SHA256 and publishes release body; extend it to emit manifest JSON as release asset.
-- Build should remain deterministic; manifest generation must not change engine artifact bytes.
-- Do not include secrets or user-local paths.
-- Any release behavior change requires explicit user permission.
+- Generator: `release/release_manifest.mjs`.
+- Guardrail test: `tests/release.manifest.mjs` (standalone, **not** in `test:engine`/`test`).
+- npm scripts: `npm run manifest:release`, `npm run test:manifest`.
+- Output: gitignored `results/release-manifest.v<version>.json`; never committed or force-added.
+- The generator records `packageVersion`, HEAD/tag, UTC timestamp, Node/platform, artifact path+SHA256, `index.html` copy comparison, all `CHECKSUMS` FEN suites, canonical default-parameter hash, declared test commands with explicit `not-recorded-by-generator` status, and non-certification/no-Elo notes.
+- Verified on HEAD: `notCertification=true`, `noStrengthClaim=true`, `externalAnchorAccepted=false`, `indexCopyMatchesArtifact=true`, `fenSuites=3`, `checksumsMatch=true`, artifact SHA-256 `49BF9DFA8A77E0ACFA358B1152A8D60B870A0B2810660FDAA24CBC7F8EC3D299`.
+
+## Integration notes (not wired)
+
+- CI release job already computes artifact SHA256 and publishes release body; extending it to emit the manifest as a release asset is **not done** and would be a release behavior change.
+- Manifest generation does not run `npm run build`, tag, push, or change engine artifact bytes. A 2026-11-29 rebuild check found the committed dev HTML is stale relative to sources (committed hash `49BF9DFA...C3D299`, rebuilt hash `87A38B18...B9A41D`, diff = default-off `Eval.KingZone`/`KingAttack`/`PassedKing` UCI options); the working tree was restored to HEAD. Deterministic rebuild is therefore **not claimed** for this dev candidate; the drift is a Gate 1 risk.
+- No secrets or user-local paths are included.
+- Any CI/release wiring requires explicit user permission.
