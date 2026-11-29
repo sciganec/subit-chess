@@ -13,7 +13,7 @@ Statuses:
 
 ---
 
-## [Unreleased]
+## [Unreleased] — bench fix: UCI harness repetition
 
 ### Fixed
 - **`bench/version_match.mjs`: fivefold repetition was detected at the 4th occurrence.** The harness pushed the position *after* each move into the repetition stack, while `Position.status()` already counts the current position (+1), so the current position was counted twice (the engine's own `play()` pushes the position it leaves, which is correct). Games ended as "draw, fivefold repetition" one occurrence early; on a game that was replayed independently the 4th occurrence was at ply 166 and the 5th never came within 200 plies. This is the cause of the higher repetition-draw rate of the UCI harness compared with `bench/match.mjs` that was open since the `ucinewgame` fix. Now the position is pushed before the move.
@@ -21,6 +21,27 @@ Statuses:
 
 ### Notes
 - Every earlier A/B run made with `bench/version_match.mjs` (UCI, e.g. the "strict no-cycle" notes) counted repetition draws too early. That removes games that could have been decisive and pulls the score toward 50%: the measured differences were, if anything, understated, and their intervals are about the sample size actually played. They are not invalidated, but they should not be pooled with runs from `bench/match.mjs` or from the fixed harness without saying so.
+## [Unreleased] — KPK bitbase (default off)
+
+### Added
+- `src/engine/kpk.mjs`: exact K+P vs K result, computed at first use (about 0.4 s, no external data) by a level-synchronous fix-point over all 2·64·64·48 placements; also gives the distance to the win (max 39 levels). 222 558 won placements; the table is symmetric under the file mirror.
+- `eval.kpk` (default **false**; UCI `Eval.KPK`; match config `kpk`): when the material is exactly K+P vs K the static eval returns 0 for a draw and `500 + 12·(40 − distance)` for a win, side-to-move relative.
+- `tests/engine.kpk.mjs` (in `npm test`): mirror symmetry, known theory (opposition, rook pawn), agreement with the core's legal-move rules on a deterministic sample, eval hook, colour symmetry.
+
+### Measured
+- Full independent check (scratch script, not in the suite): the table agrees with the core's own move generator on all 331 352 legal placements (0 mismatches): white to move wins iff some legal move reaches a won position or a queen promotion that is neither captured nor stalemate; black to move wins iff it is mated or every legal move reaches a won position and none captures the pawn.
+- Play test, 60 K+P vs K positions (30 won, 30 drawn by the table), depth 8, 160-ply cap, 120 games with colour swap, `kpk` vs `base`: as the pawn side `kpk` converts **30/30** won positions (`base` 26/30, 4 not converted in the cap); as the lone king `kpk` holds all 30 drawn positions and `base` once lost a drawn one. Overall 52.1% ±6.2 (31W 63D 26L): not significant overall because most positions are decided by the table, not by search; the per-class counts are the result that matters. Conversion is slower (34.5 vs 23.5 plies on the won games converted by both).
+- Two intermediate versions were worse and are kept as notes: a win score of 1500+30·rank (no gradient) made the engine shuffle the king (7 of 30 won positions not converted); a win score of 3000−20·distance made it **prefer staying in K+P to promoting** (the position with a new queen scores about 900), 17/30 converted. The final scale stays below the promoted-queen score.
+- With `eval.kpk` off the engine is unchanged (same moves, scores and nodes on the 5-position parity set).
+
+### Ordinary games (A/B, `kpk` vs `base`, openings suite, depth 5, 300-ply cap)
+- 3 runs of 106 games (seed 1 in suite order; seeds 2 and 3 with `--variety`): 36W 24D 46L, 38W 24D 44L, 39W 23D 44L. Pooled 318 games: 113W 71D 134L, 46.7% ±4.8, −23 Elo [−57; +11]. Not significant, but no sign of a gain and a lean to the negative; the runs reuse the same 53 openings, so they are not independent.
+- Only 2 of the first 106 games actually reached K+P vs K on the board; the difference comes from the search seeing K+P vs K leaves in pawn endings (a leaf scored 500..970 or 0 where the plain eval gave a few hundred). Cause of the lean not diagnosed.
+- Decision: `eval.kpk` stays **off**. The bitbase is exact and useful for endgame work (and for a future tablebase-style probe at the root only), but as a leaf eval it has no measured benefit in normal play.
+
+### Rejected (measured or analysed this session; no code)
+- Graph/spectral analyzer (SSA-01, Ihara zeta): on 1000 positions the depth-3 transposition graph adds +0.14 CV R² to a baseline for the cost of an alpha-beta search (log nodes at depth 6, R² 0.24 vs 0.09) but nothing for move stability or score change (R² 0–0.03); the spectral radius of the finite-horizon graph is identically 0 (nilpotent adjacency). Not built.
+- SCL / relation algebra / structural state-space reduction specs: overlap with `structure.mjs`, `percept.mjs`, `explain.mjs`, `belnap.mjs`; no measurable-gain hypothesis. Not built. KPK was the only directly usable part.
 
 ---
 
