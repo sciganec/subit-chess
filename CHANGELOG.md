@@ -16,7 +16,8 @@ Statuses:
 ## [Unreleased] (cont.) — budget stop-rule sweep (no change)
 - `search.budgetOpts.softFrac` (shipped 0.6), 200 ms/move, equal mean time (A/B 1.00), A = variant: 0.8 → 57.8% ±8.9 (96 games, spans 50%); 0.45 → 59.9% ±8.4 (96 games, the selecting run).
 - Confirmation of 0.45 on fresh seeds: 57.3% ±8.3 (96) and 50.0% ±8.8 (96). Confirmation runs alone: 53.6% (192 games, 95% CI ≈ 47.6–59.6, spans 50%). All 288 games pooled: 55.7% (≈ +40 Elo, CI ≈ 50.8–60.6) but inflated by selecting the best of several variants. Not confirmed; default stays 0.6.
-- Configs `soft45`, `soft80`, `stab3` added to `bench/match.mjs` (`stab3` not run).
+- Configs `soft45`, `soft80`, `stab3` added to `bench/match.mjs`.
+- `stab3` (minStableIters 3), A = variant, 200 ms/move, equal time: 47.4% ±9.1 (96) and 45.8% ±8.3 (96); pooled 192 games 46.6% (≈ −24 Elo, CI ≈ 40.6–52.6, spans 50%). No gain; default stays 2.
 
 ## [Unreleased] (cont.) — NN-eval pipeline (tooling only, negative result)
 - `bench/nn/gen.mjs`, `prep.mjs`, `train.py`: self-play data (depth-5 labels + result), numpy trainer (768→H→1 clipped ReLU), held-out comparison vs the handcrafted `evaluateFast` through a fitted sigmoid.
