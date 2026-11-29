@@ -23,6 +23,7 @@ import { Evaluation, DEFAULT_PARAMS, cloneParams, paramsFromJSON, SVF_COMPONENTS
 import { Searcher, TranspositionTable, MoveOrder, MATE, searchBudget } from './search.mjs';
 import { generatePlans, describePlans, pareto, PLAN } from './plans.mjs';
 import { allocateTime, updateBank } from './budget.mjs';
+import { bookMove } from './book.mjs';
 import { explainDecision } from './explain.mjs';
 import { MetaController, complexityOf, uncertaintyOf, adaptiveDepth, riskOf, RISK_NAME } from './meta.mjs';
 import { computeProfile, buildCertificate, U_SYM, U_TYPES } from './uncertainty.mjs';
@@ -494,6 +495,7 @@ async function runUci() {
   const iface = rl.createInterface({ input: process.stdin, crlfDelay: Infinity });
   const engine = new Engine();
   let searching = false;
+  let ownBook = false;   // opt-in: consult the built-in opening book before searching
   const send = (s) => process.stdout.write(String(s) + '\n');
 
   const handle = (line) => {
@@ -503,6 +505,7 @@ async function runUci() {
       send(`id name SUBIT-CHESS ${VERSION}`);
       send('id author SUBIT');
       send('option name Hash type spin default 64 min 1 max 1024');
+      send('option name OwnBook type check default false');
       send('option name TT.MaxAge type spin default 0 min 0 max 10');
       send('option name Threads type spin default 1 min 1 max 64');
       send('option name Eval.KPK type check default false');
@@ -563,6 +566,7 @@ async function runUci() {
         else if (name === 'lmp.maxdepth') { const n = Number(value); if (Number.isFinite(n)) engine.params.search.lmp.maxDepth = Math.max(1, Math.min(6, n|0)); }
         else if (name === 'lmp.base') { const n = Number(value); if (Number.isFinite(n)) engine.params.search.lmp.base = Math.max(1, Math.min(20, n|0)); }
         else if (name === 'eval.kpk' || name === 'kpk') engine.params.eval.kpk = String(value).toLowerCase() === 'true';
+        else if (name === 'ownbook') ownBook = String(value).toLowerCase() === 'true';
         else if (name === 'eval.fdpressure' || name === 'fdpressure') { const n = Number(value); if (Number.isFinite(n)) engine.params.eval.fdPressure = Math.max(0, Math.min(20, n)); }
         else if (name === 'eval.fdattackweight' || name === 'fdattackweight') { const n = Number(value); if (Number.isFinite(n)) engine.params.eval.fdAttackWeight = Math.max(0, Math.min(20, n)); }
         else if (name === 'eval.fdpindiscount' || name === 'fdpindiscount') { const n = Number(value); if (Number.isFinite(n)) engine.params.eval.fdPinDiscount = Math.max(0, Math.min(20, n)); }
@@ -622,6 +626,10 @@ async function runUci() {
         } else {
           opts.timeMs = 1000;
         }
+      }
+      if (ownBook) {
+        const bm = bookMove(engine.pos);
+        if (bm) { send(`info string book ${bm.uci} weight ${bm.weight}`); send(`bestmove ${bm.uci}`); return; }
       }
       searching = true;
       try {

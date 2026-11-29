@@ -21,7 +21,7 @@ Statuses:
 
 ### Notes
 - Every earlier A/B run made with `bench/version_match.mjs` (UCI, e.g. the "strict no-cycle" notes) counted repetition draws too early. That removes games that could have been decisive and pulls the score toward 50%: the measured differences were, if anything, understated, and their intervals are about the sample size actually played. They are not invalidated, but they should not be pooled with runs from `bench/match.mjs` or from the fixed harness without saying so.
-## [Unreleased] — KPK bitbase (default off)
+## [Unreleased] (cont.) — KPK bitbase (default off)
 
 ### Added
 - `src/engine/kpk.mjs`: exact K+P vs K result, computed at first use (about 0.4 s, no external data) by a level-synchronous fix-point over all 2·64·64·48 placements; also gives the distance to the win (max 39 levels). 222 558 won placements; the table is symmetric under the file mirror.
@@ -42,6 +42,20 @@ Statuses:
 ### Rejected (measured or analysed this session; no code)
 - Graph/spectral analyzer (SSA-01, Ihara zeta): on 1000 positions the depth-3 transposition graph adds +0.14 CV R² to a baseline for the cost of an alpha-beta search (log nodes at depth 6, R² 0.24 vs 0.09) but nothing for move stability or score change (R² 0–0.03); the spectral radius of the finite-horizon graph is identically 0 (nilpotent adjacency). Not built.
 - SCL / relation algebra / structural state-space reduction specs: overlap with `structure.mjs`, `percept.mjs`, `explain.mjs`, `belnap.mjs`; no measurable-gain hypothesis. Not built. KPK was the only directly usable part.
+## [Unreleased] (cont.) — opening book (opt-in)
+
+### Added
+- `src/engine/book.mjs`: a built-in opening book of 49 mainstream lines (SAN, 513 distinct moves, about 500 positions), compiled at first use through the engine's own move generator; no external data. A move's weight is the number of lines that play it; selection is weighted random (inject a seeded `rnd` for tests). Position identity is board + side to move + castling rights + en passant only when a capture is legal (the engine's hash carries the square after every double push and would split transpositions). It stops after move 12.
+- UCI option `OwnBook` (check, **default false**): when on, `go` plays a book move first (`info string book <move> weight <n>`), otherwise searches as before. With the option off the engine is unchanged.
+- `tests/engine.book.mjs` (in `npm test`, 13 checks): every line compiles (an illegal move throws), every stored move is legal where offered, seeded selection is reproducible and follows the weights, no move outside the book or past the cap, transpositions, UCI default off and on.
+
+### Quality control (measured)
+- The first draft had 54 lines / 672 moves written from memory. Each move was searched: the engine's best move at depth 6 against the book move (score after the book move at depth 5, negated). Median loss 5 cp, 90th percentile 54, max 184; 53 moves lost more than 60 cp, two of them clear mistakes in my lines (a Trompowsky recapture, a Caro-Kann ...Nd7). Those 53 were re-searched at depth 8: 23 stayed above 60 cp (3 above 100). Lines are cut before such a move: 54 → 49 lines (five vanished, including the Alapin and the Caro-Kann lines, which the engine rates below 1.e4/…e5-style alternatives). After pruning: 513 moves, median loss 4 cp, none above 100 cp at depth 6 (24 above 60, not stable at depth 8).
+- So the book is the engine's opinion of mainstream moves, not theory; it only proposes moves that the core has confirmed legal.
+
+### Not measured / discarded
+- A start-position match (book vs search, fixed depth) was run and **discarded**: the search side is deterministic, so the 60 games contained 3 distinct games (30 identical games with the book side as Black, where the book was never reached). Its +161 Elo is meaningless. No strength claim is made for the book; its purpose is variety and avoiding weak first moves in games from the standard start, and it would not show in paired-opening matches anyway.
+- Not wired into the browser UI (it uses the bundled single-file build).
 
 ---
 
