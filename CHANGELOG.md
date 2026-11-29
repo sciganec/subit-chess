@@ -13,6 +13,23 @@ Statuses:
 
 ---
 
+## [Unreleased] — opening book (opt-in)
+
+### Added
+- `src/engine/book.mjs`: a built-in opening book of 49 mainstream lines (SAN, 513 distinct moves, about 500 positions), compiled at first use through the engine's own move generator; no external data. A move's weight is the number of lines that play it; selection is weighted random (inject a seeded `rnd` for tests). Position identity is board + side to move + castling rights + en passant only when a capture is legal (the engine's hash carries the square after every double push and would split transpositions). It stops after move 12.
+- UCI option `OwnBook` (check, **default false**): when on, `go` plays a book move first (`info string book <move> weight <n>`), otherwise searches as before. With the option off the engine is unchanged.
+- `tests/engine.book.mjs` (in `npm test`, 13 checks): every line compiles (an illegal move throws), every stored move is legal where offered, seeded selection is reproducible and follows the weights, no move outside the book or past the cap, transpositions, UCI default off and on.
+
+### Quality control (measured)
+- The first draft had 54 lines / 672 moves written from memory. Each move was searched: the engine's best move at depth 6 against the book move (score after the book move at depth 5, negated). Median loss 5 cp, 90th percentile 54, max 184; 53 moves lost more than 60 cp, two of them clear mistakes in my lines (a Trompowsky recapture, a Caro-Kann ...Nd7). Those 53 were re-searched at depth 8: 23 stayed above 60 cp (3 above 100). Lines are cut before such a move: 54 → 49 lines (five vanished, including the Alapin and the Caro-Kann lines, which the engine rates below 1.e4/…e5-style alternatives). After pruning: 513 moves, median loss 4 cp, none above 100 cp at depth 6 (24 above 60, not stable at depth 8).
+- So the book is the engine's opinion of mainstream moves, not theory; it only proposes moves that the core has confirmed legal.
+
+### Not measured / discarded
+- A start-position match (book vs search, fixed depth) was run and **discarded**: the search side is deterministic, so the 60 games contained 3 distinct games (30 identical games with the book side as Black, where the book was never reached). Its +161 Elo is meaningless. No strength claim is made for the book; its purpose is variety and avoiding weak first moves in games from the standard start, and it would not show in paired-opening matches anyway.
+- Not wired into the browser UI (it uses the bundled single-file build).
+
+---
+
 ## [3.0.17] — 2026-11-26 (consolidation, candidate)
 
 Consolidation of two lines that diverged at f3029ca: the release line `main` (v3.0.16.0: field dynamics, perf micro-opts, default-off hooks) and the strength line (`v3.0.16` branch, listed below as [3.0.16 strength line]). Engine files `search.mjs`, `core.mjs`, `evaluate.mjs`, `index.mjs` come from the strength line (its measured gain, +49 Elo at 400 ms/move vs 8bdc3f4, applies to them); from `main` were taken `field.mjs` and the FD hooks (`eval.fdAttackWeight`, `fdPinDiscount`, `fdPressure`, `pos.attackWeight`; all default off). See the entry [3.0.17 merge notes] for what was not ported.
