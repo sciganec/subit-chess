@@ -19,6 +19,10 @@ Statuses:
   - target = result only (no dependence on the handcrafted eval): net **0.1257** vs handcrafted **0.1044** (constant 0.1612).
 - The handcrafted eval is better than the net even on the label that does not come from it. Positions inside a game are strongly correlated, so 300k positions are ≈ 10k independent games. No `eval.nn` integration, no match run. Reopening needs regularisation / far more independent games, not just more positions per game.
 
+## [Unreleased] (cont.) — NN-eval with a↔h mirror augmentation (negative result)
+- `bench/nn/train.py --mirror`: random file mirror (a↔h) of training positions without castling rights (259,721 of 303,335 eligible). Colour symmetry is already in the stm-relative features.
+- Held-out MSE, best epoch (still epoch 3, then overfits): 0.5·score+0.5·result 0.0356 (was 0.0375; handcrafted 0.0293); result-only 0.1198 (was 0.1257; handcrafted 0.1044). Augmentation helps slightly, the net is still clearly worse than the handcrafted eval. Not integrated.
+
 ## [Unreleased] (cont.) — budget stop-rule sweep (no change)
 - `search.budgetOpts.softFrac` (shipped 0.6), 200 ms/move, equal mean time (A/B 1.00), A = variant: 0.8 → 57.8% ±8.9 (96 games, spans 50%); 0.45 → 59.9% ±8.4 (96 games, the selecting run).
 - Confirmation of 0.45 on fresh seeds: 57.3% ±8.3 (96) and 50.0% ±8.8 (96). Confirmation runs alone: 53.6% (192 games, 95% CI ≈ 47.6–59.6, spans 50%). All 288 games pooled: 55.7% (≈ +40 Elo, CI ≈ 50.8–60.6) but inflated by selecting the best of several variants. Not confirmed; default stays 0.6.

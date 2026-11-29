@@ -11,7 +11,7 @@ import numpy as np
 ap = argparse.ArgumentParser()
 ap.add_argument('files', nargs='+'); ap.add_argument('--hidden', type=int, default=64); ap.add_argument('--epochs', type=int, default=30)
 ap.add_argument('--lr', type=float, default=2e-3); ap.add_argument('--batch', type=int, default=512); ap.add_argument('--out', default='net.json')
-ap.add_argument('--lam', type=float, default=0.8); ap.add_argument('--holdout', type=float, default=0.1); ap.add_argument('--seed', type=int, default=1)
+ap.add_argument('--mirror', action='store_true', help='a<->h mirror augmentation on positions without castling rights (training only)'); ap.add_argument('--lam', type=float, default=0.8); ap.add_argument('--holdout', type=float, default=0.1); ap.add_argument('--seed', type=int, default=1)
 a = ap.parse_args()
 PT = {'p': 0, 'n': 1, 'b': 2, 'r': 3, 'q': 4, 'k': 5}
 
@@ -36,6 +36,9 @@ for fi, path in enumerate(a.files):
     rows += lines
 N = len(rows); X = np.zeros((N, 768), dtype=np.uint8); T = np.zeros(N, np.float32); H = np.zeros(N, np.float32); has_h = 'h' in rows[0]
 sp = np.array([r['split'] == 'train' for r in rows])
+elig = np.array([r['fen'].split(' ')[2] == '-' for r in rows])
+perm_m = np.array([(i // 64) * 64 + ((i % 64) ^ 7) for i in range(768)])
+print('mirror-eligible (no castling rights):', int(elig.sum()), flush=True)
 for i, d in enumerate(rows):
     idx, w = features(d['fen']); X[i, idx] = 1
     res = d['r'] if w else 1 - d['r']
@@ -71,7 +74,11 @@ t0 = time.time(); best_te = (9, None)
 for ep in range(a.epochs):
     perm = rng.permutation(tr); lr = a.lr * (0.5 * (1 + math.cos(math.pi * ep / a.epochs)) * 0.95 + 0.05)
     for s in range(0, len(perm), a.batch):
-        j = perm[s:s + a.batch]; xb = X[j].astype(np.float32); z, h, o = forward(xb)
+        j = perm[s:s + a.batch]; xb = X[j].astype(np.float32)
+        if a.mirror:
+            mm = elig[j] & (rng.rand(len(j)) < 0.5)
+            if mm.any(): xb[mm] = xb[mm][:, perm_m]
+        z, h, o = forward(xb)
         p = sig(o / K); g_o = 2 * (p - T[j]) * p * (1 - p) / len(j)          # d loss / d (o/K) , chain o = out*K
         g_out = g_o                                                            # d/d out (since o = out*K, o/K = out)
         gW2 = h.T @ g_out; gb2 = g_out.sum()
