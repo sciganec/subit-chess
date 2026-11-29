@@ -13,6 +13,12 @@ Statuses:
 
 ---
 
+## [Unreleased] (cont.) — NN-eval, 303k positions (negative result, not integrated)
+- 303,335 self-play positions (depth-5 labels + game result), H=128, 30 epochs, split by file order (games not shared between train and test). Held-out MSE, best epoch (epoch 3 in both runs, then it overfits: train 0.005, test 0.044):
+  - target 0.5·sigmoid(search score) + 0.5·result: net **0.0375** vs handcrafted `evaluateFast` **0.0293** (constant 0.0749);
+  - target = result only (no dependence on the handcrafted eval): net **0.1257** vs handcrafted **0.1044** (constant 0.1612).
+- The handcrafted eval is better than the net even on the label that does not come from it. Positions inside a game are strongly correlated, so 300k positions are ≈ 10k independent games. No `eval.nn` integration, no match run. Reopening needs regularisation / far more independent games, not just more positions per game.
+
 ## [Unreleased] (cont.) — budget stop-rule sweep (no change)
 - `search.budgetOpts.softFrac` (shipped 0.6), 200 ms/move, equal mean time (A/B 1.00), A = variant: 0.8 → 57.8% ±8.9 (96 games, spans 50%); 0.45 → 59.9% ±8.4 (96 games, the selecting run).
 - Confirmation of 0.45 on fresh seeds: 57.3% ±8.3 (96) and 50.0% ±8.8 (96). Confirmation runs alone: 53.6% (192 games, 95% CI ≈ 47.6–59.6, spans 50%). All 288 games pooled: 55.7% (≈ +40 Elo, CI ≈ 50.8–60.6) but inflated by selecting the best of several variants. Not confirmed; default stays 0.6.
