@@ -315,6 +315,23 @@ const LOPSIDED = [
   check('futility: symmetric (mirror of the winning case also not pruned)', down.searcher.futile(down.pos, 0, 120, 1) === false);
 }
 
+/* ---- 14. SVF-INV-010 bounded output (traceability) ---- */
+{
+  const emax = DEFAULT_PARAMS.E_MAX || 30000;
+  const fens = [
+    'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+    '4k3/8/8/8/8/8/PPPP4/3QK3 w - - 0 1',
+    '3qk3/pppp4/8/8/8/8/8/4K3 w - - 0 1',
+    'r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1',
+  ];
+  for (const fen of fens) {
+    const p = Position.fromFEN(fen);
+    const ev = new Evaluation(DEFAULT_PARAMS, { mode: DEFAULT_PARAMS.search.evalMode });
+    const s = ev.fast(p);
+    check(`SVF-INV-010 bounded fast eval: ${fen.slice(0,20)}`, Math.abs(s) <= emax, `|${s}|<=${emax}`);
+  }
+}
+
 console.log(fails ? `\n${fails} FAILED` : '\nEVAL OK');
 process.exit(fails ? 1 : 0);
 
