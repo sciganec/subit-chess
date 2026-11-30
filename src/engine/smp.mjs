@@ -21,14 +21,18 @@ export function createPool(engine, helpers, opts = {}) {
   const stopFlag = new Int32Array(new SharedArrayBuffer(4));
   const url = new URL('./smp_worker.mjs', import.meta.url);
   const workers = [];
+  const workerErrors = [];
   for (let i = 0; i < helpers; i++) {
     const w = new Worker(url, { workerData: { ttBits: bits, ttBuffers: tt.buffers(), stopBuffer: stopFlag.buffer, params: engine.params, index: i } });
+    // A helper is only a TT warmer. An uncaught worker error must not take the
+    // main search down; record it for observability and keep the main decision.
+    w.on('error', (err) => workerErrors.push({ index: i, message: err?.message || String(err) }));
     w.unref();
     workers.push(w);
   }
   let id = 0;
   const pool = {
-    tt, workers, helpers,
+    tt, workers, helpers, workerErrors,
     /** Start every helper on `fen` for at most `timeMs` (0 = until stop) or `depth`. */
     start(fen, timeMs, depth) {
       id++;

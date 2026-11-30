@@ -11,11 +11,11 @@ engine.searcher.tt = engine.tt;
 engine.searcher.stopFlag = new Int32Array(stopBuffer);
 
 parentPort.on('message', (m) => {
-  engine.setFEN(m.fen);
-  engine.searcher.stopId = m.id;
-  // helpers differ only in the depth they begin at, so that they do not all fill the table with the same entries
-  engine.searcher.helperIndex = index;
   try {
+    engine.setFEN(m.fen);
+    engine.searcher.stopId = m.id;
+    // helpers differ only in the depth they begin at, so that they do not all fill the table with the same entries
+    engine.searcher.helperIndex = index;
     engine.searcher.search(engine.pos, { depth: m.depth || 64, timeMs: m.timeMs ? m.timeMs + 200 : 0, nodes: 0, helper: true });
   } catch (e) { /* a helper may never take the main thread down; its work is only a hint */ }
 });

@@ -1025,4 +1025,38 @@ bonus was the only structural ordering term.
 
 ---
 
-*End of DECISIONS.md — v3.0.11*
+## ADR 0024 — a failed helper must never take down the main search
+
+**Status:** Accepted (v3.0.17-dev, 2026-11-29)
+
+### Context
+The R-07/R-08 audit found that `smp_worker.mjs` documented a helper as unable to
+take down the main search, but only wrapped `searcher.search()` in `try/catch`.
+`setFEN()` ran outside that guard. An isolated child-process probe that posted a
+malformed FEN to one helper exited with code 1 and
+`Error: invalid FEN ... at smp_worker.mjs:14`; `createPool()` had no `error`
+listener, so the uncaught worker error was rethrown on the main process.
+
+### Decision
+- `createPool()` attaches an `error` listener to every helper. Errors are
+  recorded in `pool.workerErrors` as observability only, never rethrown.
+- `smp_worker.mjs` wraps the complete message handler, including `setFEN()`, in
+  `try/catch`. A malformed message leaves the helper alive and contributes no
+  TT hints.
+- No change to the main search, shared-TT protocol, stop flag, pool size, UCI
+  options, or defaults. This is failure isolation, not a strength experiment.
+
+### Consequences
+- A helper that throws or emits an uncaught error can no longer terminate the
+  main process. The main search still decides only from its own completed
+  iterations (UCA-INV-005).
+- `tests/engine.smp_race.mjs` injects both an `error` event and a malformed FEN,
+  then asserts the main engine still returns legal, finite results and remains
+  usable after `pool.close()`.
+- No Elo or strength claim; normal-path search is unchanged, so no A/B applies.
+  Minutes-to-hours contention, real OOM behavior and browser worker
+  abandonment/watchdog remain open audit items.
+
+---
+
+*End of DECISIONS.md — v3.0.17-dev*
