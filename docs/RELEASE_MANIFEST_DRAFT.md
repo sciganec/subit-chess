@@ -72,6 +72,7 @@ For each release/tag candidate, produce a machine-readable manifest capturing:
 - The generator records `packageVersion`, HEAD/tag, UTC timestamp, Node/platform, artifact path+SHA256, `index.html` copy comparison, all `CHECKSUMS` FEN suites, canonical default-parameter hash, declared test commands with explicit `not-recorded-by-generator` status, and non-certification/no-Elo notes.
 - Verified on HEAD: `notCertification=true`, `noStrengthClaim=true`, `externalAnchorAccepted=false`, `indexCopyMatchesArtifact=true`, `fenSuites=3`, `checksumsMatch=true`, artifact SHA-256 `87A38B18EAFD91046F0ECBFD115505184A276C3E018F40A75ACBCBD006B9A41D`.
 - Remote CI evidence for commit `8e10acb`: [run 46324684903](https://github.com/sciganec/subit-chess/actions/runs/46324684903) completed `success`; Ubuntu Node 20/22 rebuild checks both logged the same `87a38b18...b9a41d` hash, and engine/app/match-smoke jobs succeeded. Cross-environment reproducibility proof and remote CI status are therefore recorded. The manifest is still **not** emitted as a release asset.
+- Remote CI evidence after ADR 0024: [run 46329027687](https://github.com/sciganec/subit-chess/actions/runs/46329027687) for commit `368f6d0` completed `success`; Node 20/22 rebuilds again logged `87a38b18...b9a41d`, and the engine job logged `smp_race: 53 passed, 0 failed` / `SMP_RACE OK`. The artifact hash did not change because the SMP modules are Node-only and are not bundled into the browser HTML.
 
 ## Integration notes (not wired)
 
