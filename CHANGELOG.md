@@ -19,6 +19,11 @@ Statuses:
   - target = result only (no dependence on the handcrafted eval): net **0.1257** vs handcrafted **0.1044** (constant 0.1612).
 - The handcrafted eval is better than the net even on the label that does not come from it. Positions inside a game are strongly correlated, so 300k positions are ≈ 10k independent games. No `eval.nn` integration, no match run. Reopening needs regularisation / far more independent games, not just more positions per game.
 
+## [Unreleased] (cont.) — "I Ching hexagram" code vs the handcrafted eval (research check, not integrated)
+- `bench/nn/hexa.mjs` + `hexa_an.py`: 6-bit code per position from the engine's own eval groups (sign of: material, activity terms, mobility, king shield/open file, pawn structure, plus "stm has a checking move"); groups are additive (sum = `evaluateFast` within 0.24 cp). 303,335 positions, held-out last 10% of each file.
+- Held-out MSE, target 0.5·sigmoid(search)+0.5·result / result only: constant 0.0749 / 0.1612; 64-class code alone 0.0441 / 0.1211; handcrafted eval 0.0293 / 0.1044; eval + per-class code correction 0.0289 / 0.1040 (paired diff −0.0004 ± 0.0001, CI understated because positions within a game are correlated). The binarised code is strictly less informative than the number it is made from, and adds ≈ 0.4–1.4% on top of it. A linear fit on the raw group values beats a fit on the sum (0.1059 vs 0.1076 vs result) — i.e. what is left is group re-weighting (Texel tuning measured ≈ 0 Elo).
+- Not integrated; no match run.
+
 ## [Unreleased] (cont.) — NN-eval with a↔h mirror augmentation (negative result)
 - `bench/nn/train.py --mirror`: random file mirror (a↔h) of training positions without castling rights (259,721 of 303,335 eligible). Colour symmetry is already in the stm-relative features.
 - Held-out MSE, best epoch (still epoch 3, then overfits): 0.5·score+0.5·result 0.0356 (was 0.0375; handcrafted 0.0293); result-only 0.1198 (was 0.1257; handcrafted 0.1044). Augmentation helps slightly, the net is still clearly worse than the handcrafted eval. Not integrated.
