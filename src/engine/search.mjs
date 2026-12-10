@@ -23,6 +23,7 @@ import {
   MOVE_PROMO, FLAG_CAPTURE, FLAG_PROMO, FLAG_EP, FLAG_CASTLE,
   KNIGHT_DELTAS, BISHOP_DIRS, ROOK_DIRS
 } from './core.mjs';
+import { lastPawnHashIndex } from './evaluate.mjs';
 
 export const MATE = 100000;
 export const INF = 1000000;
@@ -558,6 +559,7 @@ export class Searcher {
     this.pvTable = new Int32Array(128 * 64);   // triangular PV: pvTable[ply*64 + i]
     this.pvLength = new Int32Array(128);
     this.staticEval = new Int32Array(128);      // ply-indexed static eval for improving (default-off use)
+    this.corrPawn = new Int32Array(2 * 16384);  // pawn correction history (default-off use)
     this.seldepth = 0;
     this.qStalemate = true;   // horizon stalemate check (audit v3.0.6 §4.1)
     this.useTT = true;
@@ -873,14 +875,25 @@ export class Searcher {
       }
     }
 
-    // Static eval for improving (default-off) and optional RFP reuse.
+    // Static eval for improving (default-off) and optional RFP/corrHist reuse.
     const rfp = this.params.search.rfp;
     const improvingCfg = this.params.search.improving;
+    const corrCfg = this.params.search.corrHist;
     let staticEval = SCORE_NONE;
+    let rawStaticEval = SCORE_NONE;
+    let corrIdx = -1;
     let improving = false;
     if (!inCheck) {
-      const needStatic = !!(improvingCfg && improvingCfg.enabled) || !!(rfp && rfp.enabled && !pvNode && depth <= rfp.maxDepth && Math.abs(beta) < MATE_THRESHOLD);
-      if (needStatic) staticEval = this.ev.evaluate(pos, depth);
+      const needStatic = !!(improvingCfg && improvingCfg.enabled) || !!(corrCfg && corrCfg.enabled) || !!(rfp && rfp.enabled && !pvNode && depth <= rfp.maxDepth && Math.abs(beta) < MATE_THRESHOLD);
+      if (needStatic) {
+        rawStaticEval = this.ev.evaluate(pos, depth);
+        staticEval = rawStaticEval;
+        if (corrCfg && corrCfg.enabled) {
+          corrIdx = ((pos.turn * 16384) + (lastPawnHashIndex() & 16383)) | 0;
+          const cw = corrCfg.weight ?? 1;
+          staticEval = Math.max(-MATE_THRESHOLD, Math.min(MATE_THRESHOLD, Math.round(rawStaticEval + this.corrPawn[corrIdx] * cw / 256)));
+        }
+      }
       if (improvingCfg && improvingCfg.enabled) {
         this.staticEval[ply] = staticEval;
         improving = ply >= 2 && this.staticEval[ply - 2] !== SCORE_NONE && staticEval > this.staticEval[ply - 2];
@@ -1147,6 +1160,15 @@ export class Searcher {
       return inCheck ? -MATE + ply : 0;
     }
 
+    if (corrCfg && corrCfg.enabled && corrIdx >= 0 && rawStaticEval !== SCORE_NONE && Math.abs(bestScore) < MATE_THRESHOLD) {
+      const flagCorr = bestScore <= alphaOrig ? TT_UPPER : TT_EXACT;
+      if (flagCorr === TT_EXACT || (flagCorr === TT_LOWER && bestScore > staticEval) || (flagCorr === TT_UPPER && bestScore < staticEval)) {
+        const max = corrCfg.max || 256;
+        const err = Math.max(-32, Math.min(32, (bestScore - rawStaticEval)));
+        const cur = this.corrPawn[corrIdx];
+        this.corrPawn[corrIdx] = Math.max(-max, Math.min(max, (cur + err - Math.trunc(cur * Math.abs(err) / max)) | 0));
+      }
+    }
     if (this.useTT) {
       const flag = bestScore <= alphaOrig ? TT_UPPER : TT_EXACT;
       this.tt.store(pos.ttKey, depth, bestScore, flag, bestMove, ply);

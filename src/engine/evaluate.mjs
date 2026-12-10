@@ -104,6 +104,7 @@ export const DEFAULT_PARAMS = {
     historyMalus: { enabled: false },                      // penalise quiet moves tried before a quiet cutoff move                   // SEE-lite capture pruning in quiescence
     historyGravity: { enabled: false, max: 16384 },        // audit v3.0.19: gravity history update (default off)
     improving: { enabled: false },                         // audit v3.0.19: static-eval trend gate for pruning/LMR (default off)
+    corrHist: { enabled: false, max: 256, weight: 1 },    // audit v3.0.19: pawn correction history (default off)
     structExtension: { enabled: false, maxPly: 8 },   // SEARCH-14: pawn to 7th extends one ply
     extensionBudget: 6,
     quietThreatExtension: { enabled: false, maxPly: 2, minVictim: 900 },
@@ -286,6 +287,8 @@ const _phScore = new Float64Array(PAWN_HASH_SIZE);
 const _phPassed = new Float64Array(8);
 let _phCurEpoch = 1;
 let _phD = 0, _phI = 0, _phC = 0, _phPP = 0, _phPassedLen = -1;
+let _lastPawnHash = 0;
+export function lastPawnHashIndex() { return _lastPawnHash; }
 
 function syncPawnCfg(doubled, isolated, connected, passedProt, passed) {
   const len = passed ? passed.length : 0;
@@ -361,6 +364,7 @@ function cachedPawnStructure(pawnMask, doubled, isolated, connected, passed, pas
   const b1 = pm1[4] | (pm1[5] << 8) | (pm1[6] << 16) | (pm1[7] << 24);
   const h = (Math.imul(w0, 0x9e3779b1) ^ Math.imul(w1, 0x85ebca77) ^ Math.imul(b0, 0xc2b2ae3d) ^ Math.imul(b1, 0x27d4eb2f)) >>> 0;
   const idx = (h ^ (h >>> 14)) & PAWN_HASH_MASK;
+  _lastPawnHash = idx;
   if (_phEpoch[idx] === _phCurEpoch && _phW0[idx] === w0 && _phW1[idx] === w1 && _phB0[idx] === b0 && _phB1[idx] === b1) {
     return _phScore[idx];
   }
