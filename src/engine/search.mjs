@@ -27,6 +27,7 @@ import {
 export const MATE = 100000;
 export const INF = 1000000;
 export const MATE_THRESHOLD = MATE - 1000;
+const SCORE_NONE = -32767;
 
 export const TT_EXACT = 0;
 export const TT_LOWER = 1;
@@ -843,12 +844,23 @@ export class Searcher {
       }
     }
 
-    // reverse futility (static null move), non-PV, not in check, shallow: a position that is already
-    // `margin * depth` above beta is not worth searching. Off by default (v3.0.9 experiment).
+    // Static eval for improving (default-off) and optional RFP reuse.
     const rfp = this.params.search.rfp;
-    if (rfp && rfp.enabled && !pvNode && !inCheck && depth <= rfp.maxDepth && Math.abs(beta) < MATE_THRESHOLD) {
-      const st = this.ev.evaluate(pos, depth);
-      if (st - rfp.margin * depth >= beta) return st - rfp.margin * depth;
+    const improvingCfg = this.params.search.improving;
+    let staticEval = SCORE_NONE;
+    let improving = false;
+    if (!inCheck) {
+      const needStatic = !!(improvingCfg && improvingCfg.enabled) || !!(rfp && rfp.enabled && !pvNode && depth <= rfp.maxDepth && Math.abs(beta) < MATE_THRESHOLD);
+      if (needStatic) staticEval = this.ev.evaluate(pos, depth);
+      if (improvingCfg && improvingCfg.enabled) {
+        this.staticEval[ply] = staticEval;
+        improving = ply >= 2 && this.staticEval[ply - 2] !== SCORE_NONE && staticEval > this.staticEval[ply - 2];
+      }
+      if (rfp && rfp.enabled && !pvNode && depth <= rfp.maxDepth && Math.abs(beta) < MATE_THRESHOLD) {
+        if (staticEval - rfp.margin * depth >= beta) return staticEval - rfp.margin * depth;
+      }
+    } else if (improvingCfg && improvingCfg.enabled) {
+      this.staticEval[ply] = SCORE_NONE;
     }
 
     // null move pruning (never a legal chess move — search-only)
@@ -1022,11 +1034,13 @@ export class Searcher {
           if (this.params.search.lmrLog && this.params.search.lmrLog.enabled) {
             reduction = this.lmrTable[Math.min(depth, 63) * 256 + Math.min(i + 1, 255)];
             if (pvNode) reduction -= 1;
+            if (improvingCfg && improvingCfg.enabled && !improving) reduction += 1;
             if (reduction < 1) reduction = 1;
           } else {
             reduction = lmr.reduction || 1;
             if (i >= (lmr.extraMoveIndex || 6)) reduction += (lmr.extraReduction ?? 1);
             if (reduction > (lmr.maxReduction || 3)) reduction = lmr.maxReduction || 3;
+            if (improvingCfg && improvingCfg.enabled && !improving && !pvNode) reduction += 1;
           }
           if (depth - reduction < 1) reduction = depth - 1;
         }

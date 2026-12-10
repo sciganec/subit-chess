@@ -101,6 +101,7 @@ export const DEFAULT_PARAMS = {
     iir: { enabled: false, minDepth: 4 },                  // internal iterative reduction when there is no TT move
     countermove: { enabled: false },                       // reply that refuted the previous move is tried early
     historyMalus: { enabled: false },                      // penalise quiet moves tried before a quiet cutoff move                   // SEE-lite capture pruning in quiescence
+    improving: { enabled: false },                         // audit v3.0.19: static-eval trend gate for pruning/LMR (default off)
     structExtension: { enabled: false, maxPly: 8 },   // SEARCH-14: pawn to 7th extends one ply
     extensionBudget: 6,
     quietThreatExtension: { enabled: false, maxPly: 2, minVictim: 900 },
