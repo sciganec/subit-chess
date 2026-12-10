@@ -343,6 +343,20 @@ export class TranspositionTable {
     return { score, move: this.moves[idx], flag, partial: true };
   }
 
+  probeInfo(key, ply = 0) {
+    const idx = (key % this.size) | 0;
+    if (this.keys[idx] !== key) return null;
+    if (this.generation - this.age[idx] > this.maxAge) return null;
+    const info = {
+      depth: this.depths[idx],
+      flag: this.flags[idx],
+      score: TranspositionTable.fromTT(this.scores[idx], ply),
+      move: this.moves[idx]
+    };
+    if (this.shared && this.keys[idx] !== key) return null;
+    return info;
+  }
+
   store(key, depth, score, flag, move, ply = 0) {
     const idx = (key % this.size) | 0;
     const stale = this.keys[idx] === key && (this.generation - this.age[idx] > this.maxAge);
