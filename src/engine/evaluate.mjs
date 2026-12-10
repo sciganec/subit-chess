@@ -78,7 +78,8 @@ export const DEFAULT_PARAMS = {
     kingShieldEndgame: 0.25,                   // shield matters less in the endgame
     kingOpenFile: 12,                          // open/semi-open file near king; A/B smoke +0.33 SE0.15 n=24 d4 seed1
     kingZone: 0,                               // attack-unit king pressure weight (0 = off)
-    kingAttack: 0                              // penalty per attacker weight on king zone; A/B before enabling
+    kingAttack: 0,                             // penalty per attacker weight on king zone; A/B before enabling
+    hanging: 0                                 // audit v3.0.19: cheap undefended-attacked piece penalty (default off)
   },
 
   // search policy parameters (doc 05 §15, doc 08)
@@ -459,6 +460,7 @@ export function evaluateFast(pos, params = DEFAULT_PARAMS) {
   const cfgKingAttack = cfg.kingAttack || 0;
   const cfgFdAttackWeight = cfg.fdAttackWeight || 0;
   const cfgKingZone = cfg.kingZone || 0;
+  const cfgHanging = cfg.hanging || 0;
   const flatMid = T.flatMid;
   const flatEnd = T.flatEnd;
   pos.refreshPieces();
@@ -643,6 +645,24 @@ export function evaluateFast(pos, params = DEFAULT_PARAMS) {
       if (attackers >= 2 || (attackers === 1 && queen)) {
         const pen = Math.min(400, cfgKingZone * units * units / 2);
         score += sign * pen * (1 - phase);
+      }
+    }
+  }
+
+  if (cfgHanging) {
+    // Audit v3.0.19: cheap hanging-piece penalty (default off, weight=0).
+    for (let color = 0; color < 2; color++) {
+      const sign = color === WHITE ? 1 : -1;
+      const list = pos.listSq[color];
+      const n = pos.listCnt[color];
+      const opp = color ^ 1;
+      for (let i = 0; i < n; i++) {
+        const sq = list[i];
+        const pt = b[sq] & 7;
+        if (pt === KING || pt === PAWN) continue;
+        if (pos.isAttacked(sq, opp) && !pos.isAttacked(sq, color)) {
+          score -= sign * MATERIAL[pt] * cfgHanging;
+        }
       }
     }
   }
