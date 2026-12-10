@@ -272,6 +272,135 @@ let TABLES = null;
 let TABLES_PARAMS = null;
 let TABLES_SIG = '';
 
+const PAWN_HASH_SIZE = 16384;
+const PAWN_HASH_MASK = PAWN_HASH_SIZE - 1;
+const _phW0 = new Int32Array(PAWN_HASH_SIZE);
+const _phW1 = new Int32Array(PAWN_HASH_SIZE);
+const _phB0 = new Int32Array(PAWN_HASH_SIZE);
+const _phB1 = new Int32Array(PAWN_HASH_SIZE);
+const _phEpoch = new Uint32Array(PAWN_HASH_SIZE);
+const _phScore = new Float64Array(PAWN_HASH_SIZE);
+const _phPassed = new Float64Array(8);
+let _phCurEpoch = 1;
+let _phD = 0, _phI = 0, _phC = 0, _phPP = 0, _phPassedLen = -1;
+
+function syncPawnCfg(doubled, isolated, connected, passedProt, passed) {
+  const len = passed ? passed.length : 0;
+  let same = doubled === _phD && isolated === _phI && connected === _phC && passedProt === _phPP && len === _phPassedLen;
+  if (same && passed) {
+    for (let k = 0; k < len; k++) if (passed[k] !== _phPassed[k]) { same = false; break; }
+  }
+  if (same) return;
+  _phCurEpoch++;
+  if (_phCurEpoch === 0) { _phEpoch.fill(0); _phCurEpoch = 1; }
+  _phD = doubled; _phI = isolated; _phC = connected; _phPP = passedProt; _phPassedLen = len;
+  if (passed) for (let k = 0; k < len; k++) _phPassed[k] = passed[k];
+}
+
+/** Doubled / isolated / connected / passed[/protected]. Independent of king placement. */
+function pawnStructureScore(pawnMask, doubled, isolated, connected, passed, passedProt) {
+  let pawnScore = 0;
+  for (let color = 0; color < 2; color++) {
+    const sign = color === WHITE ? 1 : -1;
+    const mine = pawnMask[color];
+    const theirs = pawnMask[color ^ 1];
+    for (let f = 0; f < 8; f++) {
+      const mask = mine[f];
+      if (!mask) continue;
+      const n = POP8[mask];
+      if (doubled && n > 1) pawnScore -= sign * doubled * (n - 1);
+      const left = f > 0 ? mine[f - 1] : 0;
+      const right = f < 7 ? mine[f + 1] : 0;
+      if (isolated && !left && !right) pawnScore -= sign * isolated * n;
+      if (connected) {
+        let m2 = mask;
+        while (m2) {
+          const r = CTZ8[m2 & 255];
+          m2 &= m2 - 1;
+          const behind = color === WHITE ? r - 1 : r + 1;
+          const nb = left | right;
+          if ((nb & (1 << r)) || (behind >= 0 && behind <= 7 && (nb & (1 << behind)))) {
+            const rel = color === WHITE ? r : 7 - r;
+            pawnScore += sign * connected * (1 + rel) / 4;
+          }
+        }
+      }
+      if (passed) {
+        const enemy = theirs[f] | (f > 0 ? theirs[f - 1] : 0) | (f < 7 ? theirs[f + 1] : 0);
+        let m = mask;
+        while (m) {
+          const r = CTZ8[m & 255];
+          m &= m - 1;
+          const blocked = color === WHITE
+            ? (enemy & ~((1 << (r + 1)) - 1))
+            : (enemy & ((1 << r) - 1));
+          if (!blocked) {
+            const rel = color === WHITE ? r : 7 - r;
+            pawnScore += sign * passed[rel];
+            if (passedProt) {
+              const supBit = 1 << (color === WHITE ? r - 1 : r + 1);
+              if ((f > 0 && (mine[f - 1] & supBit)) || (f < 7 && (mine[f + 1] & supBit))) pawnScore += sign * passedProt * (1 + rel) / 4;
+            }
+          }
+        }
+      }
+    }
+  }
+  return pawnScore;
+}
+
+function cachedPawnStructure(pawnMask, doubled, isolated, connected, passed, passedProt) {
+  syncPawnCfg(doubled, isolated, connected, passedProt, passed);
+  const pm0 = pawnMask[0], pm1 = pawnMask[1];
+  const w0 = pm0[0] | (pm0[1] << 8) | (pm0[2] << 16) | (pm0[3] << 24);
+  const w1 = pm0[4] | (pm0[5] << 8) | (pm0[6] << 16) | (pm0[7] << 24);
+  const b0 = pm1[0] | (pm1[1] << 8) | (pm1[2] << 16) | (pm1[3] << 24);
+  const b1 = pm1[4] | (pm1[5] << 8) | (pm1[6] << 16) | (pm1[7] << 24);
+  const h = (Math.imul(w0, 0x9e3779b1) ^ Math.imul(w1, 0x85ebca77) ^ Math.imul(b0, 0xc2b2ae3d) ^ Math.imul(b1, 0x27d4eb2f)) >>> 0;
+  const idx = (h ^ (h >>> 14)) & PAWN_HASH_MASK;
+  if (_phEpoch[idx] === _phCurEpoch && _phW0[idx] === w0 && _phW1[idx] === w1 && _phB0[idx] === b0 && _phB1[idx] === b1) {
+    return _phScore[idx];
+  }
+  const pawnScore = pawnStructureScore(pawnMask, doubled, isolated, connected, passed, passedProt);
+  _phW0[idx] = w0; _phW1[idx] = w1; _phB0[idx] = b0; _phB1[idx] = b1;
+  _phEpoch[idx] = _phCurEpoch;
+  _phScore[idx] = pawnScore;
+  return pawnScore;
+}
+
+/** King race to the square in front of a passer. Depends on king squares, so it stays outside the pawn hash. */
+function passedKingScore(pawnMask, kingSq, phase, passed, weight) {
+  if (!weight || phase <= 0 || !passed) return 0;
+  let bonus = 0;
+  for (let color = 0; color < 2; color++) {
+    const sign = color === WHITE ? 1 : -1;
+    const mine = pawnMask[color];
+    const theirs = pawnMask[color ^ 1];
+    for (let f = 0; f < 8; f++) {
+      const mask = mine[f];
+      if (!mask) continue;
+      const enemy = theirs[f] | (f > 0 ? theirs[f - 1] : 0) | (f < 7 ? theirs[f + 1] : 0);
+      let m = mask;
+      while (m) {
+        const r = CTZ8[m & 255];
+        m &= m - 1;
+        const blocked = color === WHITE
+          ? (enemy & ~((1 << (r + 1)) - 1))
+          : (enemy & ((1 << r) - 1));
+        if (blocked) continue;
+        const rel = color === WHITE ? r : 7 - r;
+        if (rel < 2) continue;
+        const fr = color === WHITE ? r + 1 : r - 1;
+        const ok = kingSq[color], ek = kingSq[color ^ 1];
+        const dOwn = Math.max(Math.abs((7 - (ok >> 4)) - fr), Math.abs((ok & 7) - f));
+        const dEn = Math.max(Math.abs((7 - (ek >> 4)) - fr), Math.abs((ek & 7) - f));
+        bonus += sign * weight * phase * (dEn - dOwn) * rel / 7;
+      }
+    }
+  }
+  return bonus;
+}
+
 function tablesSig(params) {
   const m = params && params.material ? params.material : DEFAULT_PARAMS.material;
   return `${m.P}|${m.N}|${m.B}|${m.R}|${m.Q}|${params && params.pstRev ? params.pstRev : 0}`;
@@ -414,66 +543,17 @@ export function evaluateFast(pos, params = DEFAULT_PARAMS) {
   const shieldW = cfgShield;
   if (mobility) score += mobility * (1 - 0.5 * phase);   // mobility matters less in the endgame
 
+  // Pawn structure rarely changes. The hash is exact for the terms that depend only on
+  // the pawn masks and the pawn weights; the king-race bonus stays outside it.
+  score += cachedPawnStructure(pawnMask, cfgDoubled, cfgIsolated, cfgConnected, passed, cfgPassedProt);
+  if (cfgPassedKing) score += passedKingScore(pawnMask, kingSq, phase, passed, cfgPassedKing);
+
   for (let color = 0; color < 2; color++) {
     const sign = color === WHITE ? 1 : -1;
     const mine = pawnMask[color];
     const theirs = pawnMask[color ^ 1];
 
     if (cfgBishopPair && bishops[color] >= 2) score += sign * cfgBishopPair;
-
-    for (let f = 0; f < 8; f++) {
-      const mask = mine[f];
-      if (!mask) continue;
-      const n = POP8[mask];
-      if (cfgDoubled && n > 1) score -= sign * cfgDoubled * (n - 1);
-      const left = f > 0 ? mine[f - 1] : 0;
-      const right = f < 7 ? mine[f + 1] : 0;
-      if (cfgIsolated && !left && !right) score -= sign * cfgIsolated * n;
-      if (cfgConnected) {
-        // phalanx (neighbour on the same rank) or chain (neighbour one rank behind)
-        let m2 = mask;
-        while (m2) {
-          const r = CTZ8[m2 & 255];
-          m2 &= m2 - 1;
-          const behind = color === WHITE ? r - 1 : r + 1;
-          const nb = left | right;
-          if ((nb & (1 << r)) || (behind >= 0 && behind <= 7 && (nb & (1 << behind)))) {
-            const rel = color === WHITE ? r : 7 - r;
-            score += sign * cfgConnected * (1 + rel) / 4;
-          }
-        }
-      }
-      if (passed) {
-        // a pawn is passed when no enemy pawn stands on its file or the adjacent
-        // files *in front of it*. Ranks are white-relative, so white looks at
-        // higher ranks and black at lower ones.
-        const enemy = theirs[f] | (f > 0 ? theirs[f - 1] : 0) | (f < 7 ? theirs[f + 1] : 0);
-        let m = mask;
-        while (m) {
-          const r = CTZ8[m & 255];
-          m &= m - 1;
-          const blocked = color === WHITE
-            ? (enemy & ~((1 << (r + 1)) - 1))
-            : (enemy & ((1 << r) - 1));
-          if (!blocked) {
-            const rel = color === WHITE ? r : 7 - r;
-            score += sign * passed[rel];
-            if (cfgPassedProt) {
-              const supBit = 1 << (color === WHITE ? r - 1 : r + 1);
-              if ((f > 0 && (mine[f - 1] & supBit)) || (f < 7 && (mine[f + 1] & supBit))) score += sign * cfgPassedProt * (1 + rel) / 4;
-            }
-            if (cfgPassedKing && phase > 0 && rel >= 2) {
-              // kings' distance to the square in front of the passer; the endgame weight grows with the pawn's rank
-              const fr = color === WHITE ? r + 1 : r - 1;
-              const ok = kingSq[color], ek = kingSq[color ^ 1];
-              const dOwn = Math.max(Math.abs((7 - (ok >> 4)) - fr), Math.abs((ok & 7) - f));
-              const dEn = Math.max(Math.abs((7 - (ek >> 4)) - fr), Math.abs((ek & 7) - f));
-              score += sign * cfgPassedKing * phase * (dEn - dOwn) * rel / 7;
-            }
-          }
-        }
-      }
-    }
 
     for (let ri = 0; ri < rookCnt[color]; ri++) {
       const sq = rookSq[color][ri];

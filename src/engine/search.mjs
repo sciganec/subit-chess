@@ -527,6 +527,7 @@ export class Searcher {
     this.nodeLimit = 0;
     this.pvTable = new Int32Array(128 * 64);   // triangular PV: pvTable[ply*64 + i]
     this.pvLength = new Int32Array(128);
+    this.staticEval = new Int32Array(128);      // ply-indexed static eval for improving (default-off use)
     this.seldepth = 0;
     this.qStalemate = true;   // horizon stalemate check (audit v3.0.6 §4.1)
     this.useTT = true;
@@ -864,14 +865,11 @@ export class Searcher {
 
     const us = pos.turn;
     const them = opposite(us);
-    const moves = pos.generateMoves(false);
     const ttMv = this.ttMoveFor(pos, depth);
     const iir = this.params.search.iir;
     if (iir && iir.enabled && !ttMv && depth >= iir.minDepth && !inCheck) depth -= 1;
     this.order.prevMove = ply > 0 ? this.moveAt[ply - 1] : 0;
     const prevMoveHere = this.order.prevMove;
-    const orderedCount = this.order.scoreMoves(pos, moves, ply, ttMv, 0, {});
-    const buf = this.order.buffers[ply];
 
     let bestScore = -INF;
     let bestMove = 0;
@@ -883,9 +881,83 @@ export class Searcher {
     const seeP = this.params.search.seePrune;
     const malus = this.params.search.historyMalus;
     const tried = malus && malus.enabled ? [] : null;
+    let ttMoveTried = 0;
+
+    // TT-move-before-movegen (audit v3.0.19): probe hash move first; on cutoff skip generation.
+    if (ttMv && pos.isPseudoLegalTTMove(ttMv)) {
+      const flags0 = MOVE_FLAGS(ttMv);
+      const isQuiet0 = !(flags0 & (FLAG_CAPTURE | FLAG_PROMO)) && pos.board[MOVE_TO(ttMv)] === 0;
+      pos.pushRep();
+      const undo0 = pos.makeMove(ttMv);
+      this.moveAt[ply] = ttMv;
+      if (pos.isAttacked(pos.kingSq[us], them)) {
+        pos.unmakeMove(undo0);
+        pos.popRep();
+      } else {
+        const givesCheck0 = pos.inCheck();
+        let ext0 = (givesCheck0 && this.params.search.checkExtension > 0 && ply < 8) ? 1 : 0;
+        if (!ext0 && isQuiet0 && !inCheck) {
+          const qte = this.params.search.quietThreatExtension;
+          if (qte?.enabled && ply <= (qte.maxPly ?? 2)) {
+            const threat = maxAttackedVictim(pos, MOVE_TO(ttMv), pos.board[MOVE_TO(ttMv)] & 7, us);
+            if (threat >= (qte.minVictim ?? 900)) ext0 = 1;
+          }
+        }
+        if (!ext0 && this.params.search.structExtension.enabled && ply < this.params.search.structExtension.maxPly) {
+          const to0 = MOVE_TO(ttMv);
+          if (pieceType(pos.board[to0]) === PAWN && rankOf(to0) === (us === WHITE ? 1 : 6)) ext0 = 1;
+        }
+        legal = 1;
+        this.nodes++;
+        ttMoveTried = ttMv;
+        const nextDepth0 = Math.max(0, depth - 1 + ext0);
+        const score0 = -this.negamax(pos, nextDepth0, -beta, -alpha, ply + 1);
+        pos.unmakeMove(undo0);
+        pos.popRep();
+        if (this.stop) return 0;
+        bestScore = score0;
+        bestMove = ttMv;
+        if (score0 > alpha) {
+          alpha = score0;
+          this.pvTable[ply * 64] = ttMv;
+          this.copyPvLine(ply);
+          this.pvLength[ply] = this.pvLength[ply + 1] + 1;
+        }
+        if (alpha >= beta) {
+          if (isQuiet0) {
+            this.order.addKiller(ply, ttMv);
+            if (this.params.search.countermove && this.params.search.countermove.enabled) { this.order.prevMove = prevMoveHere; this.order.addCounter(ttMv); }
+            this.order.addHistory(pos, ttMv, depth);
+            if (tried) for (const q of tried) this.order.addHistory(pos, q, -depth);
+          }
+          if (this.useTT) this.tt.store(pos.ttKey, depth, bestScore, TT_LOWER, bestMove, ply);
+          return bestScore;
+        }
+        if (tried) tried.push(ttMv);
+      }
+    }
+
+    const moves = pos.generateMoves(false);
+    if (ttMoveTried) {
+      let found = false;
+      for (let i = 0; i < moves.length; i++) { if (moves[i] === ttMoveTried) { found = true; break; } }
+      if (!found) {
+        // Guard false positive: discard probe result and fall back to normal search.
+        ttMoveTried = 0;
+        bestScore = -INF;
+        bestMove = 0;
+        legal = 0;
+        alpha = alphaOrig;
+        this.pvLength[ply] = 0;
+        if (tried) tried.length = 0;
+      }
+    }
+    const orderedCount = this.order.scoreMoves(pos, moves, ply, ttMv, 0, {});
+    const buf = this.order.buffers[ply];
 
     for (let i = 0; i < orderedCount; i++) {
       const m = buf[i];
+      if (m === ttMoveTried) continue;
       const flags = MOVE_FLAGS(m);
       const isQuiet = !(flags & (FLAG_CAPTURE | FLAG_PROMO)) && pos.board[MOVE_TO(m)] === 0;
 

@@ -332,6 +332,49 @@ const LOPSIDED = [
   }
 }
 
+/* ---------------- pawn-hash is exact, including a second lookup ---------------- */
+{
+  const fens = [
+    START,
+    'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1',
+    '8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1',
+    'r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1',
+    '8/8/8/3k4/3P4/3K4/8/8 w - - 0 1',
+    '4k3/8/8/8/8/8/4P3/4K3 w - - 0 1'
+  ];
+  const pos = new Position();
+  pos.setFEN(START);
+  for (let ply = 0; ply < 8; ply++) {
+    const moves = pos.legalMoves();
+    if (!moves.length) break;
+    pos.makeMove(moves[ply % moves.length]);
+    fens.push(pos.fen());
+  }
+  const variants = [DEFAULT_PARAMS];
+  const tuned = cloneParams(DEFAULT_PARAMS);
+  tuned.eval.passedKing = 18;
+  tuned.eval.passedProtected = 12;
+  tuned.eval.connected = 8;
+  tuned.eval.doubled = 20;
+  tuned.eval.isolated = 22;
+  variants.push(tuned);
+  let bad = null;
+  for (const params of variants) {
+    for (const fen of fens) {
+      const a = new Position(); a.setFEN(fen);
+      const b = new Position(); b.setFEN(fen);
+      const ea = evaluateFast(a, params);
+      const eb = evaluateFast(b, params);
+      if (ea !== eb) { bad = `${fen}: ${ea} vs ${eb}`; break; }
+      const mirrored = new Position(); mirrored.setFEN(mirrorFEN(fen));
+      const em = evaluateFast(mirrored, params) - params.tempo;
+      if (Math.abs((ea - params.tempo) - em) > 1e-6) { bad = `mirror ${fen}: ${ea} vs ${em}`; break; }
+    }
+    if (bad) break;
+  }
+  check('pawn hash repeats and stays colour-symmetric', !bad, bad || '');
+}
+
 console.log(fails ? `\n${fails} FAILED` : '\nEVAL OK');
 process.exit(fails ? 1 : 0);
 

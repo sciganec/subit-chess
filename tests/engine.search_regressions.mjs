@@ -360,5 +360,28 @@ function mk(overrides = {}, paramPatch = null) {
   check('historyMalus enabled move legal', legal.has(moveToUci(r.move)), `mv=${moveToUci(r.move)}`);
 }
 
+// Audit v3.0.19: conservative TT-move pseudo-legality guard (no false negatives on legal moves).
+{
+  const fens = [
+    'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+    'r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1',
+    '8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1',
+    'rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8',
+    'r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1'
+  ];
+  let total = 0, bad = 0;
+  for (const fen of fens) {
+    const p = Position.fromFEN(fen);
+    for (const m of p.legalMoves()) {
+      total++;
+      if (!p.isPseudoLegalTTMove(m)) bad++;
+    }
+  }
+  check('TT pseudo-legal accepts all legal moves (sample)', bad === 0, `bad=${bad}/${total}`);
+  const p = Position.fromFEN('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
+  check('TT pseudo-legal rejects zero', p.isPseudoLegalTTMove(0) === false);
+  check('TT pseudo-legal rejects junk', p.isPseudoLegalTTMove(0xFFFFFF) === false);
+}
+
 console.log(`\nSEARCH_REGRESSIONS: ${fails === 0 ? 'ALL CHECKS PASSED' : fails + ' CHECK(S) FAILED'}`);
 process.exit(fails === 0 ? 0 : 1);

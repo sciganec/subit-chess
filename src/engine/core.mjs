@@ -749,6 +749,106 @@ export class Position {
   }
 
   /** Full legal move set. M_legal(P) — the search may only ever use this set at a full node. */
+  /**
+   * Conservative pseudo-legality test for a TT move hint. False negatives are
+   * allowed (caller falls back to normal generation); false positives are
+   * prevented from corrupting search by a make/unmake king-safety check.
+   */
+  isPseudoLegalTTMove(m) {
+    if (!m) return false;
+    const from = MOVE_FROM(m), to = MOVE_TO(m), flags = MOVE_FLAGS(m), promo = MOVE_PROMO(m);
+    if ((from & 0x88) !== 0 || (to & 0x88) !== 0 || from === to) return false;
+    const b = this.board;
+    const piece = b[from];
+    if (piece === EMPTY) return false;
+    const us = this.turn;
+    if (pieceColor(piece) !== us) return false;
+    const them = opposite(us);
+    const target = b[to];
+    if (target !== EMPTY && pieceColor(target) === us) return false;
+    if (target !== EMPTY && pieceType(target) === KING) return false;
+    const type = pieceType(piece);
+    const df = fileOf(to) - fileOf(from);
+    const dr = rankOf(to) - rankOf(from);
+    const absDf = Math.abs(df), absDr = Math.abs(dr);
+
+    if (flags & FLAG_CASTLE) {
+      if (type !== KING || promo || (flags & (FLAG_CAPTURE | FLAG_EP | FLAG_DOUBLE | FLAG_PROMO))) return false;
+      if (us === WHITE && from === 116) {
+        if (to === 118) return !!(this.castling & CASTLE_WK) && b[117] === EMPTY && b[118] === EMPTY && b[119] === makePiece(ROOK, WHITE) && !this.isAttacked(116, them) && !this.isAttacked(117, them) && !this.isAttacked(118, them);
+        if (to === 114) return !!(this.castling & CASTLE_WQ) && b[115] === EMPTY && b[114] === EMPTY && b[113] === EMPTY && b[112] === makePiece(ROOK, WHITE) && !this.isAttacked(116, them) && !this.isAttacked(115, them) && !this.isAttacked(114, them);
+      } else if (us === BLACK && from === 4) {
+        if (to === 6) return !!(this.castling & CASTLE_BK) && b[5] === EMPTY && b[6] === EMPTY && b[7] === makePiece(ROOK, BLACK) && !this.isAttacked(4, them) && !this.isAttacked(5, them) && !this.isAttacked(6, them);
+        if (to === 2) return !!(this.castling & CASTLE_BQ) && b[3] === EMPTY && b[2] === EMPTY && b[1] === EMPTY && b[0] === makePiece(ROOK, BLACK) && !this.isAttacked(4, them) && !this.isAttacked(3, them) && !this.isAttacked(2, them);
+      }
+      return false;
+    }
+
+    if (flags & FLAG_EP) {
+      if (type !== PAWN || promo || (flags & (FLAG_DOUBLE | FLAG_PROMO))) return false;
+      if (!(flags & FLAG_CAPTURE)) return false;
+      if (to !== this.ep) return false;
+      const capSq = us === WHITE ? to + 16 : to - 16;
+      if ((capSq & 0x88) !== 0) return false;
+      if (b[capSq] !== makePiece(PAWN, them)) return false;
+      const dir = us === WHITE ? -16 : 16;
+      return (to - from) === (dir + df) && absDf === 1 && target === EMPTY;
+    }
+
+    if (type === PAWN) {
+      const dir = us === WHITE ? -16 : 16;
+      const startRank = us === WHITE ? 6 : 1;
+      const promoRank = us === WHITE ? 0 : 7;
+      const drSq = to - from;
+      if (df === 0) {
+        if (flags & (FLAG_CAPTURE | FLAG_EP)) return false;
+        if (drSq === dir) {
+          if (target !== EMPTY) return false;
+        } else if (drSq === 2 * dir) {
+          if (!(flags & FLAG_DOUBLE) || (flags & FLAG_PROMO)) return false;
+          if (rankOf(from) !== startRank) return false;
+          const mid = from + dir;
+          if (b[mid] !== EMPTY || target !== EMPTY) return false;
+        } else return false;
+      } else if (absDf === 1 && drSq === dir + df) {
+        if (target === EMPTY || pieceColor(target) !== them) return false;
+        if (!(flags & FLAG_CAPTURE)) return false;
+        if (flags & (FLAG_EP | FLAG_DOUBLE)) return false;
+      } else return false;
+      if (rankOf(to) === promoRank) {
+        if (!(flags & FLAG_PROMO)) return false;
+        if (!(promo === QUEEN || promo === ROOK || promo === BISHOP || promo === KNIGHT)) return false;
+      } else {
+        if (flags & FLAG_PROMO || promo) return false;
+      }
+      return true;
+    }
+
+    if (flags & (FLAG_DOUBLE | FLAG_PROMO | FLAG_EP)) return false;
+    if (promo) return false;
+    if (flags & FLAG_CAPTURE) {
+      if (target === EMPTY || pieceColor(target) !== them) return false;
+    } else {
+      if (target !== EMPTY) return false;
+    }
+
+    if (type === KNIGHT) return (absDf === 1 && absDr === 2) || (absDf === 2 && absDr === 1);
+    if (type === KING) return absDf <= 1 && absDr <= 1;
+
+    const stepF = df === 0 ? 0 : (df > 0 ? 1 : -1);
+    const stepR = dr === 0 ? 0 : (dr > 0 ? 1 : -1);
+    if (type === BISHOP && absDf !== absDr) return false;
+    if (type === ROOK && (df !== 0 && dr !== 0)) return false;
+    if (type === QUEEN && !(absDf === absDr || df === 0 || dr === 0)) return false;
+    const step = stepR * 16 + stepF;
+    let sq = from + step;
+    while (sq !== to) {
+      if ((sq & 0x88) !== 0 || b[sq] !== EMPTY) return false;
+      sq += step;
+    }
+    return sq === to;
+  }
+
   legalMoves(capturesOnly = false) {
     this.refreshPieces();
     const pseudo = this.generateMoves(capturesOnly);

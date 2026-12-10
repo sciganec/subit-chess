@@ -6,7 +6,7 @@ import { Position, moveToSan, moveToUci, squareName } from '../src/engine/core.m
 import { Engine, Memory, main, VERSION } from '../src/engine/index.mjs';
 import { DEFAULT_PARAMS, cloneParams } from '../src/engine/evaluate.mjs';
 import { searchBudget } from '../src/engine/search.mjs';
-import { adoptGamePosition, repetitionState, runMatch } from '../bench/match.mjs';
+import { adoptGamePosition, repetitionState, runMatch, sprtStatus } from '../bench/match.mjs';
 
 let fails = 0;
 function check(name, cond, extra = '') {
@@ -241,6 +241,27 @@ const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
     JSON.stringify(seen[1]));
   check('game 1: config B (White) still searched at depth 4', seen[1] && seen[1].white === 4,
     JSON.stringify(seen[1]));
+}
+
+/* ---------------- node cap and SPRT (v3.0.19 phase 0) ---------------- */
+{
+  const r = runMatch({
+    games: 2, depth: 8, nodes: 300, seed: 1, maxPlies: 2, a: 'base', b: 'base',
+    suite: null, variety: false, time: 0, quiet: true, sprt: false
+  });
+  let bad = null;
+  for (const g of r.games) {
+    if (!g.nodes || g.nodes > 300 * 6) bad = `nodes=${g.nodes}`;
+    if (g.depthSeen && (g.depthSeen.white > 8 || g.depthSeen.black > 8)) bad = JSON.stringify(g.depthSeen);
+  }
+  check('node cap bounds a short match', r.games.length === 2 && !bad, bad || `nodes=${r.games.map((g) => g.nodes).join(',')}`);
+
+  const accept = sprtStatus(90, 0, 0, 0, 15);
+  const reject = sprtStatus(0, 0, 90, 0, 15);
+  const open = sprtStatus(8, 4, 8, 0, 15);
+  check('SPRT accepts a large positive score', accept.decision === 'H1', JSON.stringify(accept));
+  check('SPRT rejects a large negative score', reject.decision === 'H0', JSON.stringify(reject));
+  check('SPRT continues while the sample is small', open.decision === 'CONTINUE' && open.llr > open.la && open.llr < open.lb, JSON.stringify(open));
 }
 
 console.log(fails === 0 ? '\nDRIVER OK' : `\nDRIVER FAILURES: ${fails}`);

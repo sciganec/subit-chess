@@ -5,12 +5,15 @@
  *
  *   node bench/match.mjs --a base --b nostruct --games 20 --depth 6 --seed 7
  *   node bench/match.mjs --suite bench/fens/openings.epd --a base --b base --games 40
+ *   node bench/match.mjs --a base --b plain --sprt --nodes 25000 --elo0 0 --elo1 15
  *   node bench/match.mjs --list
  *
- * Deterministic: fixed depth, no clock, fixed seed, alternating colours, so the
- * same command reproduces the same score. Report = W-D-L, score, 95% CI and the
- * mean nodes/nps, plus a per-opening breakdown so a single position cannot
- * decide the result.
+ * Deterministic: fixed depth, fixed node cap, or a fixed clock, plus a fixed
+ * seed and alternating colours, so the same command reproduces the same score.
+ * `--sprt` stops after a colour-balanced pair once the log-likelihood ratio
+ * accepts or rejects the Elo window (Cute Chess trinomial SPRT, α = β = 0.05).
+ * Report = W-D-L, score, 95% CI and the mean nodes, plus a per-opening
+ * breakdown so a single position cannot decide the result.
  */
 
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -322,7 +325,7 @@ function mergeInto(target, patch) {
 }
 
 /** Play one game; `aWhite` decides which config has the white pieces. */
-function playGame(cfgA, cfgB, fen, { depthA, depthB, pinA = false, pinB = false, maxPlies, aWhite, timeMs = 0 }) {
+function playGame(cfgA, cfgB, fen, { depthA, depthB, pinA = false, pinB = false, maxPlies, aWhite, timeMs = 0, nodes = 0 }) {
   const engines = {
     white: newEngine(aWhite ? cfgA : cfgB),
     black: newEngine(aWhite ? cfgB : cfgA)
@@ -330,7 +333,7 @@ function playGame(cfgA, cfgB, fen, { depthA, depthB, pinA = false, pinB = false,
   adoptGamePosition(engines.white, fen, null);
   adoptGamePosition(engines.black, fen, null);
 
-  let nodes = 0;
+  let totalNodes = 0;
   let maxDepth = 0;
   const plies = [];
   const depthSeen = { white: 0, black: 0 };
@@ -349,27 +352,32 @@ function playGame(cfgA, cfgB, fen, { depthA, depthB, pinA = false, pinB = false,
     // the UI plays and the only fair way to compare two pruning settings
     // "name@N" under --time pins a depth cap next to the clock (measures the cap itself)
     const pinned = ((side === 'white') === aWhite) ? pinA : pinB;
-    const want = timeMs ? (pinned ? { timeMs, depth: wantDepth } : { timeMs }) : { depth: wantDepth };
+    // A node cap replaces the depth limit unless the config itself pins one
+    // (`base@5`). A clock can sit beside either cap.
+    const want = {};
+    if (nodes) want.nodes = nodes;
+    if (timeMs) want.timeMs = timeMs;
+    if (pinned || (!nodes && !timeMs)) want.depth = wantDepth;
 
     let res;
     try {
       res = engine.search(want);
     } catch (err) {
-      return { error: `${side} search threw: ${err && err.message}`, plies, nodes, maxDepth };
+      return { error: `${side} search threw: ${err && err.message}`, plies, nodes: totalNodes, maxDepth };
     }
     if (res.depth > depthSeen[side]) depthSeen[side] = res.depth;
-    nodes += res.nodes || 0;
+    totalNodes += res.nodes || 0;
     ms[side] += res.timeMs || 0; mv[side]++;
     if (res.depth > maxDepth) maxDepth = res.depth;
 
     if (!res.move) {
       const st = engine.pos.status();
-      return { over: st || { over: true, result: 'draw', reason: 'no legal move' }, plies, nodes, maxDepth, depthSeen };
+      return { over: st || { over: true, result: 'draw', reason: 'no legal move' }, plies, nodes: totalNodes, maxDepth, depthSeen };
     }
 
     const played = engine.play(res.uci);
     if (!played) {
-      return { error: `${side} produced an illegal move ${res.uci} from ${before}`, plies, nodes, maxDepth };
+      return { error: `${side} produced an illegal move ${res.uci} from ${before}`, plies, nodes: totalNodes, maxDepth };
     }
     plies.push(played.san || res.uci);
 
@@ -382,9 +390,9 @@ function playGame(cfgA, cfgB, fen, { depthA, depthB, pinA = false, pinB = false,
     adoptGamePosition(engines.black, now, rep);
 
     const st = engines.white.pos.status();
-    if (st && st.over) return { over: st, plies, nodes, maxDepth, depthSeen, ms, mv };
+    if (st && st.over) return { over: st, plies, nodes: totalNodes, maxDepth, depthSeen, ms, mv };
   }
-  return { over: { over: true, result: 'draw', reason: 'max plies' }, plies, nodes, maxDepth, depthSeen, ms, mv };
+  return { over: { over: true, result: 'draw', reason: 'max plies' }, plies, nodes: totalNodes, maxDepth, depthSeen, ms, mv };
 }
 
 
@@ -443,6 +451,41 @@ function statsOf(games) {
   };
 }
 
+function bayesEloFromRates(pWin, pLoss) {
+  const bayesElo = 200 * Math.log10(pWin / pLoss * (1 - pLoss) / (1 - pWin));
+  const drawElo = 200 * Math.log10((1 - pLoss) / pLoss * (1 - pWin) / pWin);
+  return { bayesElo, drawElo };
+}
+
+function ratesFromBayesElo(bayesElo, drawElo) {
+  const pWin = 1 / (1 + 10 ** ((drawElo - bayesElo) / 400));
+  const pLoss = 1 / (1 + 10 ** ((drawElo + bayesElo) / 400));
+  return { pWin, pLoss, pDraw: 1 - pWin - pLoss };
+}
+
+/**
+ * Cute Chess trinomial SPRT. A Jeffreys prior (+1/2 on each outcome) keeps a
+ * win streak or a draw streak inside the model, so a one-sided result can
+ * still cross the bound. H1 means the Elo is at least elo1; H0 means it is
+ * at most elo0.
+ */
+export function sprtStatus(wins, draws, losses, elo0 = 0, elo1 = 15, alpha = 0.05, beta = 0.05) {
+  const n = wins + draws + losses;
+  const la = Math.log(beta / (1 - alpha));
+  const lb = Math.log((1 - beta) / alpha);
+  if (n < 2 || !(elo1 > elo0)) return { llr: 0, la, lb, decision: 'CONTINUE', n, elo0, elo1 };
+  const w = wins + 0.5, l = losses + 0.5, d = draws + 0.5;
+  const count = w + l + d;
+  const sample = bayesEloFromRates(w / count, l / count);
+  const x = 10 ** (-sample.drawElo / 400);
+  const scale = 4 * x / ((1 + x) * (1 + x));
+  const p0 = ratesFromBayesElo(elo0 / scale, sample.drawElo);
+  const p1 = ratesFromBayesElo(elo1 / scale, sample.drawElo);
+  const llr = w * Math.log(p1.pWin / p0.pWin) + l * Math.log(p1.pLoss / p0.pLoss) + d * Math.log(p1.pDraw / p0.pDraw);
+  const decision = llr >= lb ? 'H1' : llr <= la ? 'H0' : 'CONTINUE';
+  return { llr, la, lb, decision, n, elo0, elo1 };
+}
+
 export function summarize(games, side) {
   // The harness header promises a per-opening breakdown. With 12 fixed starts
   // and n=20 one opening can decide the score; without this table that risk is
@@ -464,7 +507,7 @@ export function summarize(games, side) {
  * ------------------------------------------------------------------ */
 
 function parseArgs(argv) {
-  const out = { games: 20, depth: 5, seed: 1, maxPlies: 300, a: 'base', b: 'plain', suite: null, out: null, quiet: false, variety: false, time: 0 };
+  const out = { games: 20, gamesSet: false, depth: 5, seed: 1, maxPlies: 300, a: 'base', b: 'plain', suite: null, out: null, quiet: false, variety: false, time: 0, nodes: 0, sprt: false, elo0: 0, elo1: 15, alpha: 0.05, beta: 0.05 };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const eq = a.indexOf('=');
@@ -476,7 +519,7 @@ function parseArgs(argv) {
       case '--list': out.list = true; break;
       case '--a': out.a = val; break;
       case '--b': out.b = val; break;
-      case '--games': out.games = parseInt(val, 10); break;
+      case '--games': out.games = parseInt(val, 10); out.gamesSet = true; break;
       case '--depth': out.depth = parseInt(val, 10); break;
       case '--seed': out.seed = parseInt(val, 10); break;
       case '--plies': out.maxPlies = parseInt(val, 10); break;
@@ -485,9 +528,16 @@ function parseArgs(argv) {
       case '--quiet': out.quiet = true; break;
       case '--variety': out.variety = true; break;
       case '--time': out.time = parseInt(val, 10); break;
+      case '--nodes': out.nodes = parseInt(val, 10); break;
+      case '--sprt': out.sprt = true; break;
+      case '--elo0': out.elo0 = parseFloat(val); break;
+      case '--elo1': out.elo1 = parseFloat(val); break;
+      case '--alpha': out.alpha = parseFloat(val); break;
+      case '--beta': out.beta = parseFloat(val); break;
       default: throw new Error(`unknown argument "${a}"`);
     }
   }
+  if (out.sprt && !out.gamesSet) out.games = 1000;
   return out;
 }
 
@@ -502,21 +552,33 @@ export function runMatch(opts) {
   if (opts.variety) shuffle(suite, opts.seed);
   const games = [];
 
+  let wins = 0, draws = 0, losses = 0;
+  let sprt = null;
   for (let i = 0; i < opts.games; i++) {
     const fen = suite[i % suite.length];
     const aWhite = i % 2 === 0;                 // colour balance
     const r = playGame(cfgA, cfgB, fen, {
-      depthA, depthB, pinA: a.depth !== null, pinB: b.depth !== null, maxPlies: opts.maxPlies, aWhite, timeMs: opts.time
+      depthA, depthB, pinA: a.depth !== null, pinB: b.depth !== null, maxPlies: opts.maxPlies, aWhite, timeMs: opts.time, nodes: opts.nodes || 0
     });
     const over = r.over || { result: 'draw' };
     // `over.result` is the winner by name; convert to A's score
     const score = r.error ? 0
       : (over.result === 'draw' || !over.result) ? 0.5
       : ((over.result === 'white') === aWhite ? 1 : 0);
+    if (score === 1) wins++;
+    else if (score === 0.5) draws++;
+    else losses++;
     games.push(Object.assign({}, r, { score, fen, aWhite, opener: i % suite.length }));
+    if (opts.sprt && (i % 2 === 1)) {
+      sprt = sprtStatus(wins, draws, losses, opts.elo0 ?? 0, opts.elo1 ?? 15, opts.alpha ?? 0.05, opts.beta ?? 0.05);
+      if (sprt.decision !== 'CONTINUE') break;
+    }
   }
 
   const summaryA = summarize(games, 'A');
+  if (opts.sprt) {
+    summaryA.sprt = sprt || sprtStatus(wins, draws, losses, opts.elo0 ?? 0, opts.elo1 ?? 15, opts.alpha ?? 0.05, opts.beta ?? 0.05);
+  }
   // mean thinking time per move of each side: a time policy is only fairly compared
   // against a fixed budget if both spend the same on average (SEARCH-15)
   let msA = 0, mvA = 0, msB = 0, mvB = 0;
@@ -550,8 +612,11 @@ function main() {
   }
 
   console.log(`\n${label}`);
-  console.log(`  games   ${s.n}  (${opts.time ? `${opts.time}ms/move` : `depth ${opts.depth}`}, seed ${opts.seed}, max ${opts.maxPlies} plies)`);
+  const limit = opts.nodes ? `${opts.nodes} nodes/move` : opts.time ? `${opts.time}ms/move` : `depth ${opts.depth}`;
+  const cap = opts.sprt ? `/${opts.games}` : '';
+  console.log(`  games   ${s.n}${cap}  (${limit}, seed ${opts.seed}, max ${opts.maxPlies} plies)`);
   console.log(`  score   ${(s.score * 100).toFixed(1)}%  ±${(s.ci95 * 100).toFixed(1)}  (±${Math.round(s.eloCi95)} Elo)  (${s.wins}W ${s.draws}D ${s.losses}L)`);
+  if (s.sprt) console.log(`  sprt    LLR=${s.sprt.llr.toFixed(2)} [${s.sprt.la.toFixed(2)}, ${s.sprt.lb.toFixed(2)}] (${s.sprt.elo0}..${s.sprt.elo1}) -> ${s.sprt.decision}`);
   console.log(`  errors  ${s.errors}`);
   console.log(`  nodes   ${Math.round(s.avgNodes)} per game`);
   if (s.msPerMoveA) console.log(`  time    A ${s.msPerMoveA.toFixed(1)} ms/move  B ${s.msPerMoveB.toFixed(1)} ms/move  (A/B ${(s.msPerMoveA / s.msPerMoveB).toFixed(3)})`);
