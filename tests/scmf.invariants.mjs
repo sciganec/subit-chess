@@ -51,12 +51,16 @@ function minimax(s, pos, depth, ply) {
   if (!legal) return inCheck ? -MATE + ply : 0;
   return best;
 }
-for (const fen of FENS.slice(0, 4)) {
+// Kiwipete (index 2) has 48 moves and deep capture chains, making depth-3
+// unpruned minimax+qsearch take minutes; depth 2 verifies exact equivalence there
+// while depth 3 covers the remaining positions in under a second.
+for (const [idx, depth] of [[0, 3], [1, 3], [2, 2], [3, 3]]) {
+  const fen = FENS[idx];
   const e = plainEngine(fen);
-  const ab = e.search({ depth: 3, timeMs: 0 });
+  const ab = e.search({ depth, timeMs: 0 });
   const e2 = plainEngine(fen);
-  const mm = minimax(e2.searcher, e2.pos, 3, 0);
-  check(`alpha-beta == minimax @3  ${fen.split(' ')[0].slice(0, 22)}`, Math.round(ab.score) === Math.round(mm), `ab=${Math.round(ab.score)} mm=${Math.round(mm)}`);
+  const mm = minimax(e2.searcher, e2.pos, depth, 0);
+  check(`alpha-beta == minimax @${depth}  ${fen.split(' ')[0].slice(0, 22)}`, Math.round(ab.score) === Math.round(mm), `ab=${Math.round(ab.score)} mm=${Math.round(mm)}`);
 }
 
 /* INV-005: same state + params + version -> identical result */
