@@ -498,8 +498,15 @@ export class MoveOrder {
   addHistory(pos, m, depth) {
     const us = pos.turn;
     const idx = (us * 128 + MOVE_FROM(m)) * 128 + MOVE_TO(m);
-    const d2 = depth >= 0 ? depth * depth : -(depth * depth);
-    this.history[idx] = Math.max(-(1 << 20), Math.min(1 << 20, this.history[idx] + d2));
+    const delta = depth >= 0 ? depth * depth : -(depth * depth);
+    const g = this.params.search.historyGravity;
+    if (g && g.enabled) {
+      const max = g.max || 16384;
+      const cur = this.history[idx];
+      this.history[idx] = Math.max(-max, Math.min(max, cur + delta - (cur * Math.abs(delta) / max)));
+    } else {
+      this.history[idx] = Math.max(-(1 << 20), Math.min(1 << 20, this.history[idx] + delta));
+    }
   }
 
   ageHistory() {
