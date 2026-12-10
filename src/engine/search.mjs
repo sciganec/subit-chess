@@ -919,6 +919,39 @@ export class Searcher {
 
     const us = pos.turn;
     const them = opposite(us);
+
+    // ProbCut (audit v3.0.19): default-off shallow verification for likely winning captures.
+    const pc = this.params.search.probCut;
+    if (pc && pc.enabled && !pvNode && !inCheck && depth >= (pc.depth || 5) && Math.abs(beta) < MATE_THRESHOLD) {
+      let pcStatic = staticEval;
+      if (pcStatic === SCORE_NONE) pcStatic = this.ev.evaluate(pos, depth);
+      const pcBeta = beta + (pc.margin || 100);
+      if (pcStatic >= pcBeta - 200) {
+        const caps = pos.generateMoves(true);
+        for (let i = 0; i < caps.length; i++) {
+          const m = caps[i];
+          if ((MOVE_FLAGS(m) & FLAG_PROMO)) continue;
+          if (see(pos, m) < (pc.seeMargin || 0)) continue;
+          pos.pushRep();
+          const undo = pos.makeMove(m);
+          this.moveAt[ply] = m;
+          if (pos.isAttacked(pos.kingSq[us], them)) { pos.unmakeMove(undo); pos.popRep(); continue; }
+          this.nodes++;
+          let score = -this.quiescence(pos, -pcBeta, -pcBeta + 1, ply + 1, 0);
+          if (score >= pcBeta) {
+            score = -this.negamax(pos, depth - 4, -pcBeta, -pcBeta + 1, ply + 1);
+          }
+          pos.unmakeMove(undo);
+          pos.popRep();
+          if (this.stop) return 0;
+          if (score >= pcBeta) {
+            if (this.useTT) this.tt.store(pos.ttKey, depth, score, TT_LOWER, m, ply);
+            return score;
+          }
+        }
+      }
+    }
+
     const ttMv = this.ttMoveFor(pos, depth);
     const iir = this.params.search.iir;
     if (iir && iir.enabled && !ttMv && depth >= iir.minDepth && !inCheck) depth -= 1;
