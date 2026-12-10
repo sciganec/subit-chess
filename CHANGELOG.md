@@ -13,6 +13,14 @@ Statuses:
 
 ---
 
+## [3.0.18] — 2026-12-09
+
+Formal release of the consolidated `main` line (carrying forward the v3.0.17 consolidation, Field Dynamics `field.mjs`, ADR 0024 SMP helper failure isolation, independent movegen oracle, release manifest generator, and audit fixes; bumped to `3.0.18` because tag `v3.0.17` already existed on commit `dbb0737`).
+
+- **Version & build:** `package.json`, `src/engine/index.mjs` (`VERSION = '3.0.18'`), `readme.md`, `src/subit_chess_v3.0.18.html` and `index.html` rebuilt cleanly (`npm run build`).
+- **Audit & verification fixes:** Bounded `tests/scmf.invariants.mjs` `SCMF-INV-011` (`alpha-beta == minimax`) on Kiwipete to `depth = 2` (keeping `depth = 3` on the remaining positions) so full `npm test` (all 34 scripts) passes reliably without stalling. Corrected `docs/VERIFICATION_SNAPSHOT_v3.0.17.md` gauntlet status (`11/12 PASS, 1 FAIL`: `horizon b4c5 refutation` at d=6 scores `99.58`, dropping to `-43.29` at d=8; `horizon c3c2 blunder` passes).
+- **Release snapshot:** Added `ver/SUBIT_CHESS_v3.0.18/` (`RELEASE.md` and `subit_chess_v3.0.18.html`). No search/eval default changes and no new Elo claim.
+
 ## [3.0.17] — 2026-12-09
 
 Consolidation of two lines that diverged at f3029ca: the release line `main` (v3.0.16.0: field dynamics, perf micro-opts, default-off hooks) and the strength line (`v3.0.16` branch, listed below as [3.0.16 strength line]). Engine files `search.mjs`, `core.mjs`, `evaluate.mjs`, `index.mjs` come from the strength line (its measured gain, +49 Elo at 400 ms/move vs 8bdc3f4, applies to them); from `main` were taken `field.mjs` and the FD hooks (`eval.fdAttackWeight`, `fdPinDiscount`, `fdPressure`, `pos.attackWeight`; all default off). See the entry [3.0.17 merge notes] for what was not ported.
