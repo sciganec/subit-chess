@@ -377,6 +377,7 @@ export class MoveOrder {
     this.history = new Int32Array(2 * 128 * 128);
     this.counter = new Map();
     this.cm = new Int32Array(128 * 128);   // countermove: reply that refuted the previous move (indexed by its from/to)
+    this.cont = new Int32Array(2 * 128 * 128); // 1-ply continuation history: side*128*128 + prevTo*128 + to (default-off)
     this.prevMove = 0;                      // previous move on the path, set by the searcher before scoreMoves
     for (let i = 0; i < 128; i++) this.killers.push([0, 0]);
     // reusable per-ply ordering buffers: no per-node allocation, and each ply
@@ -394,6 +395,7 @@ export class MoveOrder {
   clear() {
     this.history.fill(0);
     this.cm.fill(0);
+    this.cont.fill(0);
     this.killers = [];
     for (let i = 0; i < 128; i++) this.killers.push([0, 0]);
   }
@@ -456,6 +458,10 @@ export class MoveOrder {
         else if (m === killers[1]) s += w.history * 0.7;
         else if (cmMove && m === cmMove) s += w.history * 0.65;
         else s += (history[(us * 128 + MOVE_FROM(m)) * 128 + to] / HISTORY_MAX) * w.history * 0.6;
+        if (this.params.search.contHist && this.params.search.contHist.enabled && this.prevMove) {
+          const cont = this.cont[us * 128 * 128 + MOVE_TO(this.prevMove) * 128 + to];
+          s += (cont / HISTORY_MAX) * w.history * 0.5 * (this.params.search.contHist.scale || 1);
+        }
         // Quiet threat: direct attack on enemy piece. Tactical signal (not Gate 3 structural/context).
         // Keeps b4c5-like quiet refutations visible to shallow search/LMR.
         const movedPiece = board[MOVE_FROM(m)] & 7;
@@ -509,8 +515,24 @@ export class MoveOrder {
     }
   }
 
+  addContHistory(pos, prevMove, m, depth) {
+    if (!prevMove) return;
+    const us = pos.turn;
+    const idx = us * 128 * 128 + MOVE_TO(prevMove) * 128 + MOVE_TO(m);
+    const delta = depth >= 0 ? depth * depth : -(depth * depth);
+    const g = this.params.search.historyGravity;
+    if (g && g.enabled) {
+      const max = g.max || 16384;
+      const cur = this.cont[idx];
+      this.cont[idx] = Math.max(-max, Math.min(max, cur + delta - (cur * Math.abs(delta) / max)));
+    } else {
+      this.cont[idx] = Math.max(-(1 << 20), Math.min(1 << 20, this.cont[idx] + delta));
+    }
+  }
+
   ageHistory() {
     for (let i = 0; i < this.history.length; i++) this.history[i] >>= 1;
+    if (this.cont) for (let i = 0; i < this.cont.length; i++) this.cont[i] >>= 1;
   }
 }
 
@@ -947,7 +969,11 @@ export class Searcher {
             this.order.addKiller(ply, ttMv);
             if (this.params.search.countermove && this.params.search.countermove.enabled) { this.order.prevMove = prevMoveHere; this.order.addCounter(ttMv); }
             this.order.addHistory(pos, ttMv, depth);
-            if (tried) for (const q of tried) this.order.addHistory(pos, q, -depth);
+            if (this.params.search.contHist && this.params.search.contHist.enabled) this.order.addContHistory(pos, prevMoveHere, ttMv, depth);
+            if (tried) for (const q of tried) {
+              this.order.addHistory(pos, q, -depth);
+              if (this.params.search.contHist && this.params.search.contHist.enabled) this.order.addContHistory(pos, prevMoveHere, q, -depth);
+            }
           }
           if (this.useTT) this.tt.store(pos.ttKey, depth, bestScore, TT_LOWER, bestMove, ply);
           return bestScore;
@@ -1102,7 +1128,11 @@ export class Searcher {
           this.order.addKiller(ply, m);
           if (this.params.search.countermove && this.params.search.countermove.enabled) { this.order.prevMove = prevMoveHere; this.order.addCounter(m); }
           this.order.addHistory(pos, m, depth);
-          if (tried) for (const q of tried) this.order.addHistory(pos, q, -depth);
+          if (this.params.search.contHist && this.params.search.contHist.enabled) this.order.addContHistory(pos, prevMoveHere, m, depth);
+          if (tried) for (const q of tried) {
+            this.order.addHistory(pos, q, -depth);
+            if (this.params.search.contHist && this.params.search.contHist.enabled) this.order.addContHistory(pos, prevMoveHere, q, -depth);
+          }
         }
         if (this.useTT) this.tt.store(pos.ttKey, depth, bestScore, TT_LOWER, m, ply);
         return bestScore;

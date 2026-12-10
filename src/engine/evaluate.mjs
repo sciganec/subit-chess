@@ -100,6 +100,7 @@ export const DEFAULT_PARAMS = {
     lmp: { enabled: false, maxDepth: 3, base: 3 },         // late move pruning of quiet moves (v3.0.12 experiment)
     iir: { enabled: false, minDepth: 4 },                  // internal iterative reduction when there is no TT move
     countermove: { enabled: false },                       // reply that refuted the previous move is tried early
+    contHist: { enabled: false, scale: 1 },                // audit v3.0.19: 1-ply continuation history (default off)
     historyMalus: { enabled: false },                      // penalise quiet moves tried before a quiet cutoff move                   // SEE-lite capture pruning in quiescence
     historyGravity: { enabled: false, max: 16384 },        // audit v3.0.19: gravity history update (default off)
     improving: { enabled: false },                         // audit v3.0.19: static-eval trend gate for pruning/LMR (default off)
