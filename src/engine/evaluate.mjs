@@ -87,6 +87,7 @@ export const DEFAULT_PARAMS = {
     ttMaxAge: 0, // ADR 0022: keep 0 by default; A/B only
     nullMove: { enabled: true, minDepth: 2, reduction: 3, maxReduction: 4 },
     probCut: { enabled: false, depth: 5, margin: 100, seeMargin: 0 }, // audit v3.0.19: default off
+    singular: { enabled: false, minDepth: 6, margin: 2, ext: 1, doubleMargin: 16, maxDepth: 32 }, // audit v3.0.19: default off
     lmr: { enabled: true, minDepth: 3, minMoveIndex: 3, reduction: 1, extraMoveIndex: 6, extraReduction: 0, maxReduction: 1, threatExemptMinVictim: 0 },
     // Futility is only sound at the frontier: a pruned quiet move can be a mate
     // in one, so pruning at depth 1..3 hides forced mates (measured on the

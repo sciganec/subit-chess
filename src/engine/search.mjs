@@ -846,7 +846,7 @@ export class Searcher {
     for (let i = 0; i < len; i++) this.pvTable[dst + i] = this.pvTable[src + i];
   }
 
-  negamax(pos, depth, alpha, beta, ply) {
+  negamax(pos, depth, alpha, beta, ply, excluded = 0) {
     if (this.checkStop()) return 0;
     this.pvLength[ply] = 0;
     if (ply > this.seldepth) this.seldepth = ply;
@@ -877,7 +877,7 @@ export class Searcher {
     const pvNode = beta - alpha > 1;
     const alphaOrig = alpha;
 
-    if (this.useTT && ply > 0) {
+    if (this.useTT && ply > 0 && !excluded) {
       const entry = this.tt.probe(pos.ttKey, depth, alpha, beta, ply);
       if (entry) {
         this.tt.hits++;
@@ -920,7 +920,7 @@ export class Searcher {
     }
 
     // null move pruning (never a legal chess move — search-only)
-    if (this.useNull && this.canNull(pos, depth, inCheck, pvNode)) {
+    if (this.useNull && !excluded && this.canNull(pos, depth, inCheck, pvNode)) {
       const R = Math.min(this.params.search.nullMove.maxReduction,
         this.params.search.nullMove.reduction + Math.floor(depth / 6));
       const undo = pos.makeNullMove();
@@ -936,7 +936,7 @@ export class Searcher {
 
     // ProbCut (audit v3.0.19): default-off shallow verification for likely winning captures.
     const pc = this.params.search.probCut;
-    if (pc && pc.enabled && !pvNode && !inCheck && depth >= (pc.depth || 5) && Math.abs(beta) < MATE_THRESHOLD) {
+    if (!excluded && pc && pc.enabled && !pvNode && !inCheck && depth >= (pc.depth || 5) && Math.abs(beta) < MATE_THRESHOLD) {
       let pcStatic = staticEval;
       if (pcStatic === SCORE_NONE) pcStatic = this.ev.evaluate(pos, depth);
       const pcBeta = beta + (pc.margin || 100);
@@ -966,9 +966,21 @@ export class Searcher {
       }
     }
 
-    const ttMv = this.ttMoveFor(pos, depth);
+    const ttMv = excluded ? 0 : this.ttMoveFor(pos, depth);
+    const seCfg = this.params.search.singular;
+    let singularExtMove = 0;
+    if (!excluded && seCfg && seCfg.enabled && ttMv && !inCheck && depth >= (seCfg.minDepth || 6) && depth <= (seCfg.maxDepth || 32) && Math.abs(alpha) < MATE_THRESHOLD && Math.abs(beta) < MATE_THRESHOLD) {
+      const tti = this.tt.probeInfo(pos.ttKey, ply);
+      if (tti && tti.move === ttMv && tti.depth >= depth - 3 && (tti.flag === TT_LOWER || tti.flag === TT_EXACT) && Math.abs(tti.score) < MATE_THRESHOLD) {
+        const sBeta = tti.score - (seCfg.margin || 2) * depth;
+        const sDepth = Math.max(0, Math.floor((depth - 1) / 2));
+        const sScore = this.negamax(pos, sDepth, sBeta - 1, sBeta, ply, ttMv);
+        this.order.prevMove = ply > 0 ? this.moveAt[ply - 1] : 0;
+        if (!this.stop && sScore < sBeta) singularExtMove = ttMv;
+      }
+    }
     const iir = this.params.search.iir;
-    if (iir && iir.enabled && !ttMv && depth >= iir.minDepth && !inCheck) depth -= 1;
+    if (!excluded && iir && iir.enabled && !ttMv && depth >= iir.minDepth && !inCheck) depth -= 1;
     this.order.prevMove = ply > 0 ? this.moveAt[ply - 1] : 0;
     const prevMoveHere = this.order.prevMove;
 
@@ -985,7 +997,7 @@ export class Searcher {
     let ttMoveTried = 0;
 
     // TT-move-before-movegen (audit v3.0.19): probe hash move first; on cutoff skip generation.
-    if (ttMv && pos.isPseudoLegalTTMove(ttMv)) {
+    if (ttMv && (!excluded || ttMv !== excluded) && pos.isPseudoLegalTTMove(ttMv)) {
       const flags0 = MOVE_FLAGS(ttMv);
       const isQuiet0 = !(flags0 & (FLAG_CAPTURE | FLAG_PROMO)) && pos.board[MOVE_TO(ttMv)] === 0;
       pos.pushRep();
@@ -997,6 +1009,7 @@ export class Searcher {
       } else {
         const givesCheck0 = pos.inCheck();
         let ext0 = (givesCheck0 && this.params.search.checkExtension > 0 && ply < 8) ? 1 : 0;
+        if (!ext0 && singularExtMove === ttMv) ext0 = Math.max(ext0, this.params.search.singular.ext || 1);
         if (!ext0 && isQuiet0 && !inCheck) {
           const qte = this.params.search.quietThreatExtension;
           if (qte?.enabled && ply <= (qte.maxPly ?? 2)) {
@@ -1035,7 +1048,7 @@ export class Searcher {
               if (this.params.search.contHist && this.params.search.contHist.enabled) this.order.addContHistory(pos, prevMoveHere, q, -depth);
             }
           }
-          if (this.useTT) this.tt.store(pos.ttKey, depth, bestScore, TT_LOWER, bestMove, ply);
+          if (this.useTT && !excluded) this.tt.store(pos.ttKey, depth, bestScore, TT_LOWER, bestMove, ply);
           return bestScore;
         }
         if (tried) tried.push(ttMv);
@@ -1063,6 +1076,7 @@ export class Searcher {
     for (let i = 0; i < orderedCount; i++) {
       const m = buf[i];
       if (m === ttMoveTried) continue;
+      if (excluded && m === excluded) continue;
       const flags = MOVE_FLAGS(m);
       const isQuiet = !(flags & (FLAG_CAPTURE | FLAG_PROMO)) && pos.board[MOVE_TO(m)] === 0;
 
@@ -1140,6 +1154,7 @@ export class Searcher {
       }
 
       let ext = (givesCheck && this.params.search.checkExtension > 0 && ply < 8) ? 1 : 0;
+      if (!ext && singularExtMove && m === singularExtMove) ext = Math.max(ext, seCfg.ext || 1);
       if (!ext && isQuiet && !inCheck) {
         const qte = this.params.search.quietThreatExtension;
         if (qte?.enabled && ply <= (qte.maxPly ?? 2)) {
@@ -1194,7 +1209,7 @@ export class Searcher {
             if (this.params.search.contHist && this.params.search.contHist.enabled) this.order.addContHistory(pos, prevMoveHere, q, -depth);
           }
         }
-        if (this.useTT) this.tt.store(pos.ttKey, depth, bestScore, TT_LOWER, m, ply);
+        if (this.useTT && !excluded) this.tt.store(pos.ttKey, depth, bestScore, TT_LOWER, m, ply);
         return bestScore;
       }
     }
@@ -1216,7 +1231,7 @@ export class Searcher {
         this.corrPawn[corrIdx] = Math.max(-max, Math.min(max, (cur + err - Math.trunc(cur * Math.abs(err) / max)) | 0));
       }
     }
-    if (this.useTT) {
+    if (this.useTT && !excluded) {
       const flag = bestScore <= alphaOrig ? TT_UPPER : TT_EXACT;
       this.tt.store(pos.ttKey, depth, bestScore, flag, bestMove, ply);
     }
