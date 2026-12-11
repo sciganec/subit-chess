@@ -79,7 +79,8 @@ export const DEFAULT_PARAMS = {
     kingOpenFile: 12,                          // open/semi-open file near king; A/B smoke +0.33 SE0.15 n=24 d4 seed1
     kingZone: 0,                               // attack-unit king pressure weight (0 = off)
     kingAttack: 0,                             // penalty per attacker weight on king zone; A/B before enabling
-    hanging: 0                                 // audit v3.0.19: cheap undefended-attacked piece penalty (default off)
+    hanging: 0,                                // audit v3.0.19: cheap undefended-attacked piece penalty (default off)
+    kingDanger: { enabled: false, scale: 0 }  // audit v3.0.19: nonlinear king-danger table (default off)
   },
 
   // search policy parameters (doc 05 §15, doc 08)
@@ -463,6 +464,7 @@ export function evaluateFast(pos, params = DEFAULT_PARAMS) {
   const cfgFdAttackWeight = cfg.fdAttackWeight || 0;
   const cfgKingZone = cfg.kingZone || 0;
   const cfgHanging = cfg.hanging || 0;
+  const cfgKingDanger = cfg.kingDanger || null;
   const flatMid = T.flatMid;
   const flatEnd = T.flatEnd;
   pos.refreshPieces();
@@ -628,7 +630,9 @@ export function evaluateFast(pos, params = DEFAULT_PARAMS) {
   // King-zone pressure (attack units, quadratic, middlegame only). Each attacking N/B/R/Q whose attack set
   // reaches the squares around the enemy king and the three in front of them adds a weight (2/2/3/5) plus one per
   // extra zone square; with two or more attackers (or the queen) the penalty grows with the square of the units.
-  if (cfgKingZone && phase < 0.85) {
+  const kingDangerOn = !!(cfgKingDanger && cfgKingDanger.enabled);
+  if ((cfgKingZone || kingDangerOn) && phase < 0.85) {
+    const DANGER = [0, 0, 4, 12, 24, 45, 72, 105, 140, 175, 210, 245, 280, 315, 350, 385, 400];
     for (let color = 0; color < 2; color++) {
       const sign = color === WHITE ? 1 : -1;       // the attacker's colour, white-positive
       const eks = pos.kingSq[color ^ 1];
@@ -645,7 +649,10 @@ export function evaluateFast(pos, params = DEFAULT_PARAMS) {
       }
       zoneMark(b, eks, color, 0);
       if (attackers >= 2 || (attackers === 1 && queen)) {
-        const pen = Math.min(400, cfgKingZone * units * units / 2);
+        const idx = Math.max(0, Math.min(DANGER.length - 1, units | 0));
+        const pen = kingDangerOn
+          ? Math.min(400, DANGER[idx] * (cfgKingDanger.scale || 1))
+          : Math.min(400, cfgKingZone * units * units / 2);
         score += sign * pen * (1 - phase);
       }
     }
