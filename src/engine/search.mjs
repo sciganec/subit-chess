@@ -913,7 +913,8 @@ export class Searcher {
         improving = ply >= 2 && this.staticEval[ply - 2] !== SCORE_NONE && staticEval > this.staticEval[ply - 2];
       }
       if (rfp && rfp.enabled && !pvNode && depth <= rfp.maxDepth && Math.abs(beta) < MATE_THRESHOLD) {
-        if (staticEval - rfp.margin * depth >= beta) return staticEval - rfp.margin * depth;
+        const rfpMargin = rfp.margin * depth + ((improvingCfg && improvingCfg.enabled && !improving) ? rfp.margin : 0);
+        if (staticEval - rfpMargin >= beta) return staticEval - rfpMargin;
       }
     } else if (improvingCfg && improvingCfg.enabled) {
       this.staticEval[ply] = SCORE_NONE;
@@ -1107,7 +1108,8 @@ export class Searcher {
       // `isQuiet` cannot rule out (audit v3.0.6 §4.4).
       if (this.useFutility && futility.enabled && depth <= futility.maxDepth &&
           !pvNode && isQuiet && !inCheck && !givesCheck && bestScore > -INF) {
-        if (this.futile(pos, alpha, futility.margin, depth)) {
+        const futMargin = futility.margin + ((improvingCfg && improvingCfg.enabled && !improving) ? futility.margin : 0);
+        if (this.futile(pos, alpha, futMargin, depth)) {
           pruned++;
           pos.unmakeMove(undo);
           pos.popRep();
@@ -1116,8 +1118,9 @@ export class Searcher {
       }
 
       // Late move pruning: at shallow depth in a non-PV node the late quiet moves are skipped (controlled approximation).
+      const lmpLimit = lmp ? (lmp.base + depth * depth - ((improvingCfg && improvingCfg.enabled && !improving) ? depth : 0)) : 0;
       if (lmp && lmp.enabled && depth <= lmp.maxDepth && !pvNode && isQuiet && !inCheck && !givesCheck &&
-          bestScore > -INF && legal >= lmp.base + depth * depth) {
+          bestScore > -INF && legal >= lmpLimit) {
         pruned++;
         pos.unmakeMove(undo);
         pos.popRep();
