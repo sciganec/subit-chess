@@ -388,6 +388,7 @@ function mk(overrides = {}, paramPatch = null) {
   const p = cloneParams(DEFAULT_PARAMS);
   check('improving default off', p.search.improving?.enabled === false, JSON.stringify(p.search.improving));
   check('contHist default off', p.search.contHist?.enabled === false, JSON.stringify(p.search.contHist));
+  check('cont2Hist default off', p.search.cont2Hist?.enabled === false, JSON.stringify(p.search.cont2Hist));
   check('corrHist default off', p.search.corrHist?.enabled === false, JSON.stringify(p.search.corrHist));
   check('probCut default off', p.search.probCut?.enabled === false, JSON.stringify(p.search.probCut));
   check('singular default off', p.search.singular?.enabled === false, JSON.stringify(p.search.singular));
@@ -402,6 +403,7 @@ function mk(overrides = {}, paramPatch = null) {
   const tuned = mk({}, q => {
     q.search.improving = { enabled: false };
     q.search.contHist = { enabled: false, scale: 1 };
+    q.search.cont2Hist = { enabled: false, scale: 1 };
     q.search.corrHist = { enabled: false, max: 256, weight: 1 };
     q.search.probCut = { enabled: false, depth: 5, margin: 100, seeMargin: 0 };
     q.search.singular = { enabled: false, minDepth: 6, margin: 2, ext: 1, doubleMargin: 16, maxDepth: 32 };

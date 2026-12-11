@@ -105,6 +105,7 @@ export const DEFAULT_PARAMS = {
     iir: { enabled: false, minDepth: 4 },                  // internal iterative reduction when there is no TT move
     countermove: { enabled: false },                       // reply that refuted the previous move is tried early
     contHist: { enabled: false, scale: 1 },                // audit v3.0.19: 1-ply continuation history (default off)
+    cont2Hist: { enabled: false, scale: 1 },               // audit v3.0.19: 2-ply/follow-up continuation history (default off)
     captureHist: { enabled: false, scale: 1 },             // audit v3.0.19: capture history (default off)
     historyMalus: { enabled: false },                      // penalise quiet moves tried before a quiet cutoff move                   // SEE-lite capture pruning in quiescence
     historyGravity: { enabled: false, max: 16384 },        // audit v3.0.19: gravity history update (default off)

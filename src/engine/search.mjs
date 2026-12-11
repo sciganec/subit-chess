@@ -393,8 +393,10 @@ export class MoveOrder {
     this.counter = new Map();
     this.cm = new Int32Array(128 * 128);   // countermove: reply that refuted the previous move (indexed by its from/to)
     this.cont = new Int32Array(2 * 128 * 128); // 1-ply continuation history: side*128*128 + prevTo*128 + to (default-off)
+    this.cont2 = new Int32Array(2 * 128 * 128); // 2-ply follow-up history: side*128*128 + prev2To*128 + to (default-off)
     this.capHist = new Int32Array(2 * 7 * 128 * 7); // capture history: side*7*128*7 + piece*128*7 + to*7 + captured (default-off)
     this.prevMove = 0;                      // previous move on the path, set by the searcher before scoreMoves
+    this.prev2Move = 0;
     for (let i = 0; i < 128; i++) this.killers.push([0, 0]);
     // reusable per-ply ordering buffers: no per-node allocation, and each ply
     // keeps its own buffer because the recursion re-enters scoreMoves deeper.
@@ -412,6 +414,7 @@ export class MoveOrder {
     this.history.fill(0);
     this.cm.fill(0);
     this.cont.fill(0);
+    this.cont2.fill(0);
     this.capHist.fill(0);
     this.killers = [];
     for (let i = 0; i < 128; i++) this.killers.push([0, 0]);
@@ -452,6 +455,8 @@ export class MoveOrder {
     const history = this.history;
     const cmOn = this.params.search.countermove && this.params.search.countermove.enabled && this.prevMove;
     const cmMove = cmOn ? this.cm[MOVE_FROM(this.prevMove) * 128 + MOVE_TO(this.prevMove)] : 0;
+    const contOn = this.params.search.contHist && this.params.search.contHist.enabled && this.prevMove;
+    const cont2On = this.params.search.cont2Hist && this.params.search.cont2Hist.enabled && this.prev2Move;
 
     for (let i = 0; i < n; i++) {
       const m = moves[i];
@@ -479,9 +484,13 @@ export class MoveOrder {
         else if (m === killers[1]) s += w.history * 0.7;
         else if (cmMove && m === cmMove) s += w.history * 0.65;
         else s += (history[(us * 128 + MOVE_FROM(m)) * 128 + to] / HISTORY_MAX) * w.history * 0.6;
-        if (this.params.search.contHist && this.params.search.contHist.enabled && this.prevMove) {
+        if (contOn) {
           const cont = this.cont[us * 128 * 128 + MOVE_TO(this.prevMove) * 128 + to];
           s += (cont / HISTORY_MAX) * w.history * 0.5 * (this.params.search.contHist.scale || 1);
+        }
+        if (cont2On) {
+          const cont2 = this.cont2[us * 128 * 128 + MOVE_TO(this.prev2Move) * 128 + to];
+          s += (cont2 / HISTORY_MAX) * w.history * 0.35 * (this.params.search.cont2Hist.scale || 1);
         }
         // Quiet threat: direct attack on enemy piece. Tactical signal (not Gate 3 structural/context).
         // Keeps b4c5-like quiet refutations visible to shallow search/LMR.
@@ -551,6 +560,21 @@ export class MoveOrder {
     }
   }
 
+  addCont2History(pos, prev2Move, m, depth) {
+    if (!prev2Move) return;
+    const us = pos.turn;
+    const idx = us * 128 * 128 + MOVE_TO(prev2Move) * 128 + MOVE_TO(m);
+    const delta = depth >= 0 ? depth * depth : -(depth * depth);
+    const g = this.params.search.historyGravity;
+    if (g && g.enabled) {
+      const max = g.max || 16384;
+      const cur = this.cont2[idx];
+      this.cont2[idx] = Math.max(-max, Math.min(max, cur + delta - (cur * Math.abs(delta) / max)));
+    } else {
+      this.cont2[idx] = Math.max(-(1 << 20), Math.min(1 << 20, this.cont2[idx] + delta));
+    }
+  }
+
   addCaptureHistory(pos, m, depth) {
     const us = pos.turn;
     const from = MOVE_FROM(m);
@@ -565,6 +589,7 @@ export class MoveOrder {
   ageHistory() {
     for (let i = 0; i < this.history.length; i++) this.history[i] >>= 1;
     if (this.cont) for (let i = 0; i < this.cont.length; i++) this.cont[i] >>= 1;
+    if (this.cont2) for (let i = 0; i < this.cont2.length; i++) this.cont2[i] >>= 1;
     if (this.capHist) for (let i = 0; i < this.capHist.length; i++) this.capHist[i] >>= 1;
   }
 }
@@ -995,13 +1020,16 @@ export class Searcher {
         const sDepth = Math.max(0, Math.floor((depth - 1) / 2));
         const sScore = this.negamax(pos, sDepth, sBeta - 1, sBeta, ply, ttMv);
         this.order.prevMove = ply > 0 ? this.moveAt[ply - 1] : 0;
+        this.order.prev2Move = ply > 1 ? this.moveAt[ply - 2] : 0;
         if (!this.stop && sScore < sBeta) singularExtMove = ttMv;
       }
     }
     const iir = this.params.search.iir;
     if (!excluded && iir && iir.enabled && !ttMv && depth >= iir.minDepth && !inCheck) depth -= 1;
     this.order.prevMove = ply > 0 ? this.moveAt[ply - 1] : 0;
+    this.order.prev2Move = ply > 1 ? this.moveAt[ply - 2] : 0;
     const prevMoveHere = this.order.prevMove;
+    const prev2MoveHere = this.order.prev2Move;
 
     let bestScore = -INF;
     let bestMove = 0;
@@ -1062,9 +1090,11 @@ export class Searcher {
             if (this.params.search.countermove && this.params.search.countermove.enabled) { this.order.prevMove = prevMoveHere; this.order.addCounter(ttMv); }
             this.order.addHistory(pos, ttMv, depth);
             if (this.params.search.contHist && this.params.search.contHist.enabled) this.order.addContHistory(pos, prevMoveHere, ttMv, depth);
+            if (this.params.search.cont2Hist && this.params.search.cont2Hist.enabled) this.order.addCont2History(pos, prev2MoveHere, ttMv, depth);
             if (tried) for (const q of tried) {
               this.order.addHistory(pos, q, -depth);
               if (this.params.search.contHist && this.params.search.contHist.enabled) this.order.addContHistory(pos, prevMoveHere, q, -depth);
+              if (this.params.search.cont2Hist && this.params.search.cont2Hist.enabled) this.order.addCont2History(pos, prev2MoveHere, q, -depth);
             }
           } else if (this.params.search.captureHist && this.params.search.captureHist.enabled && (flags0 & (FLAG_CAPTURE | FLAG_EP))) {
             this.order.addCaptureHistory(pos, ttMv, depth);
@@ -1227,9 +1257,11 @@ export class Searcher {
           if (this.params.search.countermove && this.params.search.countermove.enabled) { this.order.prevMove = prevMoveHere; this.order.addCounter(m); }
           this.order.addHistory(pos, m, depth);
           if (this.params.search.contHist && this.params.search.contHist.enabled) this.order.addContHistory(pos, prevMoveHere, m, depth);
+          if (this.params.search.cont2Hist && this.params.search.cont2Hist.enabled) this.order.addCont2History(pos, prev2MoveHere, m, depth);
           if (tried) for (const q of tried) {
             this.order.addHistory(pos, q, -depth);
             if (this.params.search.contHist && this.params.search.contHist.enabled) this.order.addContHistory(pos, prevMoveHere, q, -depth);
+            if (this.params.search.cont2Hist && this.params.search.cont2Hist.enabled) this.order.addCont2History(pos, prev2MoveHere, q, -depth);
           }
         } else if (this.params.search.captureHist && this.params.search.captureHist.enabled && (flags & (FLAG_CAPTURE | FLAG_EP))) {
           this.order.addCaptureHistory(pos, m, depth);
@@ -1381,6 +1413,7 @@ export class Searcher {
     const us = pos.turn;
     const them = opposite(us);
     this.order.prevMove = 0;
+    this.order.prev2Move = 0;
     const orderedCount = this.order.scoreMoves(pos, moves, ply, 0, 0, {});
     const buf = this.order.buffers[ply];
     let legal = 0;
@@ -1454,7 +1487,7 @@ export class Searcher {
         if (givesCheck) checks.push(m);
       }
       const checkCount = Math.min(qc.maxChecks,
-        checks.length ? (this.order.prevMove = 0, this.order.scoreMoves(pos, checks, ply, 0, 0, {})) : 0);
+        checks.length ? (this.order.prevMove = 0, this.order.prev2Move = 0, this.order.scoreMoves(pos, checks, ply, 0, 0, {})) : 0);
       const checkBuf = this.order.buffers[ply];
       for (let i = 0; i < checkCount; i++) {
         const m = checkBuf[i];
