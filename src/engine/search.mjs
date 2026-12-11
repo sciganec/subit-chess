@@ -393,6 +393,7 @@ export class MoveOrder {
     this.counter = new Map();
     this.cm = new Int32Array(128 * 128);   // countermove: reply that refuted the previous move (indexed by its from/to)
     this.cont = new Int32Array(2 * 128 * 128); // 1-ply continuation history: side*128*128 + prevTo*128 + to (default-off)
+    this.capHist = new Int32Array(2 * 7 * 128 * 7); // capture history: side*7*128*7 + piece*128*7 + to*7 + captured (default-off)
     this.prevMove = 0;                      // previous move on the path, set by the searcher before scoreMoves
     for (let i = 0; i < 128; i++) this.killers.push([0, 0]);
     // reusable per-ply ordering buffers: no per-node allocation, and each ply
@@ -411,6 +412,7 @@ export class MoveOrder {
     this.history.fill(0);
     this.cm.fill(0);
     this.cont.fill(0);
+    this.capHist.fill(0);
     this.killers = [];
     for (let i = 0; i < 128; i++) this.killers.push([0, 0]);
   }
@@ -466,6 +468,10 @@ export class MoveOrder {
         const seeScore = seeOn ? seeSign(pos, m) : 0;
         if (seeOn && seeScore < 0) s += w.tactic * 0.2 + seeScore * 0.01; // bad capture: below quiet killers/history
         else s += w.tactic + MATERIAL[victim] * 10 - MATERIAL[attacker];
+        if (this.params.search.captureHist && this.params.search.captureHist.enabled) {
+          const capIdx = ((us * 7 + attacker) * 128 + to) * 7 + victim;
+          s += (this.capHist[capIdx] / HISTORY_MAX) * w.tactic * 0.2 * (this.params.search.captureHist.scale || 1);
+        }
       } else if (flags & FLAG_PROMO) {
         s += w.tactic + MATERIAL[MOVE_PROMO(m)] * 8;
       } else {
@@ -545,9 +551,21 @@ export class MoveOrder {
     }
   }
 
+  addCaptureHistory(pos, m, depth) {
+    const us = pos.turn;
+    const from = MOVE_FROM(m);
+    const to = MOVE_TO(m);
+    const pt = pos.board[from] & 7;
+    const captured = (MOVE_FLAGS(m) & FLAG_EP) ? PAWN : (pos.board[to] & 7);
+    const idx = ((us * 7 + pt) * 128 + to) * 7 + captured;
+    const delta = depth >= 0 ? depth * depth : -(depth * depth);
+    this.capHist[idx] = Math.max(-(1 << 20), Math.min(1 << 20, this.capHist[idx] + delta));
+  }
+
   ageHistory() {
     for (let i = 0; i < this.history.length; i++) this.history[i] >>= 1;
     if (this.cont) for (let i = 0; i < this.cont.length; i++) this.cont[i] >>= 1;
+    if (this.capHist) for (let i = 0; i < this.capHist.length; i++) this.capHist[i] >>= 1;
   }
 }
 
@@ -1048,6 +1066,8 @@ export class Searcher {
               this.order.addHistory(pos, q, -depth);
               if (this.params.search.contHist && this.params.search.contHist.enabled) this.order.addContHistory(pos, prevMoveHere, q, -depth);
             }
+          } else if (this.params.search.captureHist && this.params.search.captureHist.enabled && (flags0 & (FLAG_CAPTURE | FLAG_EP))) {
+            this.order.addCaptureHistory(pos, ttMv, depth);
           }
           if (this.useTT && !excluded) this.tt.store(pos.ttKey, depth, bestScore, TT_LOWER, bestMove, ply);
           return bestScore;
@@ -1211,6 +1231,8 @@ export class Searcher {
             this.order.addHistory(pos, q, -depth);
             if (this.params.search.contHist && this.params.search.contHist.enabled) this.order.addContHistory(pos, prevMoveHere, q, -depth);
           }
+        } else if (this.params.search.captureHist && this.params.search.captureHist.enabled && (flags & (FLAG_CAPTURE | FLAG_EP))) {
+          this.order.addCaptureHistory(pos, m, depth);
         }
         if (this.useTT && !excluded) this.tt.store(pos.ttKey, depth, bestScore, TT_LOWER, m, ply);
         return bestScore;

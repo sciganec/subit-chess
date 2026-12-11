@@ -392,7 +392,9 @@ function mk(overrides = {}, paramPatch = null) {
   check('probCut default off', p.search.probCut?.enabled === false, JSON.stringify(p.search.probCut));
   check('singular default off', p.search.singular?.enabled === false, JSON.stringify(p.search.singular));
   check('historyGravity default off', p.search.historyGravity?.enabled === false, JSON.stringify(p.search.historyGravity));
+  check('captureHist default off', p.search.captureHist?.enabled === false, JSON.stringify(p.search.captureHist));
   check('hanging default off', (p.eval.hanging || 0) === 0, `hanging=${p.eval.hanging}`);
+  check('kingDanger default off', p.eval.kingDanger?.enabled === false, JSON.stringify(p.eval.kingDanger));
 
   const fen = 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 2 3';
   const base = mk({});
@@ -404,7 +406,9 @@ function mk(overrides = {}, paramPatch = null) {
     q.search.probCut = { enabled: false, depth: 5, margin: 100, seeMargin: 0 };
     q.search.singular = { enabled: false, minDepth: 6, margin: 2, ext: 1, doubleMargin: 16, maxDepth: 32 };
     q.search.historyGravity = { enabled: false, max: 16384 };
+    q.search.captureHist = { enabled: false, scale: 1 };
     q.eval.hanging = 0;
+    q.eval.kingDanger = { enabled: false, scale: 0 };
   });
   const r2 = tuned.search(Position.fromFEN(fen), { depth: 4, nodes: 50000 });
   check('default-off audit knobs preserve move', moveToUci(r1.move) === moveToUci(r2.move), `${moveToUci(r1.move)} vs ${moveToUci(r2.move)}`);
