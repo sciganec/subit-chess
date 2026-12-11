@@ -13,6 +13,17 @@ Statuses:
 
 ---
 
+## [3.0.19] — 2026-12-10
+
+Audit v3.0.19 implementation pass (evidence-first). No search/eval defaults changed, no new Elo/strength claim, no CI/release workflow changes.
+
+- **Version & build:** `package.json`, `src/engine/index.mjs` (`VERSION = '3.0.19'`), `readme.md`, tests, `src/subit_chess_v3.0.19.html` and `index.html` rebuilt via `npm run build`.
+- **Phase 0/1 (measurement + safe speed):** `bench/match.mjs` supports SPRT and `--nodes`; added pawn-structure hash cache in `evaluate.mjs`; added TT-move probe before move generation in `search.mjs` with `Position.isPseudoLegalTTMove()` guard and legality fallback.
+- **Phase 2/3 hooks (default-off):** `search.improving`, `search.historyGravity`, 1-ply `contHist`, 2-ply `cont2Hist`, `captureHist`, pawn `corrHist`, `probCut`, `singular` (excluded-move verification path), and TT `probeInfo()` helper. `improving` can tighten RFP/futility/LMP only when explicitly enabled.
+- **Eval hooks (default-off):** `eval.hanging`, `eval.pawnThreat`, nonlinear `eval.kingDanger` table (existing `kingZone` preserved).
+- **Tests:** updated `engine.search_regressions` (TT pseudo-legal guard + default-off knobs lock), `engine.eval` (pawn hash exactness/symmetry), `engine.driver` (version/nodes/SPRT harness).
+- **External/next:** real UCI-anchor SPRT/gauntlet runs, texel/SPSA calibration, and NNUE remain separate evidence/implementation tracks.
+
 ## [3.0.18] — 2026-12-09
 
 Formal release of the consolidated `main` line (carrying forward the v3.0.17 consolidation, Field Dynamics `field.mjs`, ADR 0024 SMP helper failure isolation, independent movegen oracle, release manifest generator, and audit fixes; bumped to `3.0.18` because tag `v3.0.17` already existed on commit `dbb0737`).
