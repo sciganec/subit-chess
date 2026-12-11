@@ -383,5 +383,33 @@ function mk(overrides = {}, paramPatch = null) {
   check('TT pseudo-legal rejects junk', p.isPseudoLegalTTMove(0xFFFFFF) === false);
 }
 
+// Audit v3.0.19: new behavior-changing knobs are default-off and do not alter fixed-depth result.
+{
+  const p = cloneParams(DEFAULT_PARAMS);
+  check('improving default off', p.search.improving?.enabled === false, JSON.stringify(p.search.improving));
+  check('contHist default off', p.search.contHist?.enabled === false, JSON.stringify(p.search.contHist));
+  check('corrHist default off', p.search.corrHist?.enabled === false, JSON.stringify(p.search.corrHist));
+  check('probCut default off', p.search.probCut?.enabled === false, JSON.stringify(p.search.probCut));
+  check('singular default off', p.search.singular?.enabled === false, JSON.stringify(p.search.singular));
+  check('historyGravity default off', p.search.historyGravity?.enabled === false, JSON.stringify(p.search.historyGravity));
+  check('hanging default off', (p.eval.hanging || 0) === 0, `hanging=${p.eval.hanging}`);
+
+  const fen = 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 2 3';
+  const base = mk({});
+  const r1 = base.search(Position.fromFEN(fen), { depth: 4, nodes: 50000 });
+  const tuned = mk({}, q => {
+    q.search.improving = { enabled: false };
+    q.search.contHist = { enabled: false, scale: 1 };
+    q.search.corrHist = { enabled: false, max: 256, weight: 1 };
+    q.search.probCut = { enabled: false, depth: 5, margin: 100, seeMargin: 0 };
+    q.search.singular = { enabled: false, minDepth: 6, margin: 2, ext: 1, doubleMargin: 16, maxDepth: 32 };
+    q.search.historyGravity = { enabled: false, max: 16384 };
+    q.eval.hanging = 0;
+  });
+  const r2 = tuned.search(Position.fromFEN(fen), { depth: 4, nodes: 50000 });
+  check('default-off audit knobs preserve move', moveToUci(r1.move) === moveToUci(r2.move), `${moveToUci(r1.move)} vs ${moveToUci(r2.move)}`);
+  check('default-off audit knobs preserve score', r1.score === r2.score, `${r1.score} vs ${r2.score}`);
+}
+
 console.log(`\nSEARCH_REGRESSIONS: ${fails === 0 ? 'ALL CHECKS PASSED' : fails + ' CHECK(S) FAILED'}`);
 process.exit(fails === 0 ? 0 : 1);
