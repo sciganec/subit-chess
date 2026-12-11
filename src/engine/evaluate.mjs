@@ -80,6 +80,7 @@ export const DEFAULT_PARAMS = {
     kingZone: 0,                               // attack-unit king pressure weight (0 = off)
     kingAttack: 0,                             // penalty per attacker weight on king zone; A/B before enabling
     hanging: 0,                                // audit v3.0.19: cheap undefended-attacked piece penalty (default off)
+    pawnThreat: 0,                             // audit v3.0.19: penalty when enemy pawn attacks a piece (default off)
     kingDanger: { enabled: false, scale: 0 }  // audit v3.0.19: nonlinear king-danger table (default off)
   },
 
@@ -466,6 +467,7 @@ export function evaluateFast(pos, params = DEFAULT_PARAMS) {
   const cfgFdAttackWeight = cfg.fdAttackWeight || 0;
   const cfgKingZone = cfg.kingZone || 0;
   const cfgHanging = cfg.hanging || 0;
+  const cfgPawnThreat = cfg.pawnThreat || 0;
   const cfgKingDanger = cfg.kingDanger || null;
   const flatMid = T.flatMid;
   const flatEnd = T.flatEnd;
@@ -674,6 +676,31 @@ export function evaluateFast(pos, params = DEFAULT_PARAMS) {
         if (pos.isAttacked(sq, opp) && !pos.isAttacked(sq, color)) {
           score -= sign * MATERIAL[pt] * cfgHanging;
         }
+      }
+    }
+  }
+
+  if (cfgPawnThreat) {
+    // Audit v3.0.19: cheap pawn-threat penalty (default off).
+    for (let color = 0; color < 2; color++) {
+      const sign = color === WHITE ? 1 : -1;
+      const opp = color ^ 1;
+      const list = pos.listSq[color];
+      const n = pos.listCnt[color];
+      const basePawn = (opp << 3) | PAWN;
+      for (let i = 0; i < n; i++) {
+        const sq = list[i];
+        const pt = b[sq] & 7;
+        if (pt === KING || pt === PAWN) continue;
+        let threatened = false;
+        if (opp === WHITE) {
+          let t = sq + 17; if (t >= 0 && t < 128 && (t & 0x88) === 0 && b[t] === basePawn) threatened = true;
+          if (!threatened) { t = sq + 15; if (t >= 0 && t < 128 && (t & 0x88) === 0 && b[t] === basePawn) threatened = true; }
+        } else {
+          let t = sq - 17; if (t >= 0 && t < 128 && (t & 0x88) === 0 && b[t] === basePawn) threatened = true;
+          if (!threatened) { t = sq - 15; if (t >= 0 && t < 128 && (t & 0x88) === 0 && b[t] === basePawn) threatened = true; }
+        }
+        if (threatened) score -= sign * cfgPawnThreat * (MATERIAL[pt] / 100);
       }
     }
   }
