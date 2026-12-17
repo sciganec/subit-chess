@@ -28,8 +28,8 @@
  */
 
 import {
-  Position, moveToUci, WHITE, BLACK, EMPTY, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING,
-  pieceType, pieceColor, opposite, squareName,
+  Position, moveToUci, WHITE, EMPTY, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING,
+  pieceType, pieceColor,
   KNIGHT_DELTAS, BISHOP_DIRS, ROOK_DIRS, QUEEN_DIRS, KING_DELTAS
 } from './core.mjs';
 

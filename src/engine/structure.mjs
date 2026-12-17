@@ -12,7 +12,7 @@
  */
 
 import {
-  WHITE, BLACK, EMPTY, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING,
+  WHITE, BLACK, EMPTY, PAWN, BISHOP, ROOK, QUEEN,
   MATERIAL, pieceType, pieceColor, rankOf, fileOf, opposite,
   BISHOP_DIRS, ROOK_DIRS
 } from './core.mjs';

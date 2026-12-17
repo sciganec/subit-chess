@@ -20,8 +20,8 @@
  * who want a timestamp can pass opts.stamp.
  */
 import { Engine } from './index.mjs';
-import { Position } from './core.mjs';
-import { cloneParams, DEFAULT_PARAMS } from './evaluate.mjs';
+import './core.mjs';
+import { cloneParams } from './evaluate.mjs';
 import { makeRng, compare, paramsAreUsable } from './learn.mjs';
 
 export const EVOLVE_VERSION = '1';

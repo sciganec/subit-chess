@@ -19,15 +19,15 @@ import {
 import { Percept } from './percept.mjs';
 import { Structure, structuralDelta, criticalityVector } from './structure.mjs';
 import { computeContext } from './context.mjs';
-import { Evaluation, DEFAULT_PARAMS, cloneParams, paramsFromJSON, SVF_COMPONENTS } from './evaluate.mjs';
-import { Searcher, TranspositionTable, MoveOrder, MATE, searchBudget } from './search.mjs';
-import { generatePlans, describePlans, pareto, PLAN } from './plans.mjs';
+import { Evaluation, DEFAULT_PARAMS, SVF_COMPONENTS } from './evaluate.mjs';
+import { Searcher, TranspositionTable, MoveOrder, MATE } from './search.mjs';
+import { generatePlans, describePlans, pareto } from './plans.mjs';
 import { allocateTime, updateBank } from './budget.mjs';
 import { bookMove } from './book.mjs';
 import { explainDecision } from './explain.mjs';
-import { MetaController, complexityOf, uncertaintyOf, adaptiveDepth, riskOf, RISK_NAME } from './meta.mjs';
+import { MetaController, complexityOf, uncertaintyOf, riskOf, RISK_NAME } from './meta.mjs';
 import { computeProfile, buildCertificate, U_SYM, U_TYPES } from './uncertainty.mjs';
-import { buildFieldDynamics, verifyFieldInvariants, FD_INVARIANTS } from './field.mjs';
+import { buildFieldDynamics } from './field.mjs';
 
 export const VERSION = '3.0.19';
 

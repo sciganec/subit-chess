@@ -21,7 +21,7 @@ import {
   WHITE, PAWN, KNIGHT, KING, MATERIAL, pieceType, pieceColor, rankOf, fileOf, opposite,
   MOVE_FROM, MOVE_TO, MOVE_FLAGS, FLAG_CAPTURE, FLAG_PROMO, FLAG_EP
 } from './core.mjs';
-import { REL, REL_KEY, REL_KEY_TYPE, REL_KEY_FROM } from './structure.mjs';
+import { REL, REL_KEY_TYPE, REL_KEY_FROM } from './structure.mjs';
 
 export const PLAN = {
   PROMOTE: 1,     // push a passed pawn toward promotion

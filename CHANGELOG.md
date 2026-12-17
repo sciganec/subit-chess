@@ -13,6 +13,82 @@ Statuses:
 
 ---
 
+## [Unreleased] — after v3.0.19 (merged from `work/3.0.18-nn`; nothing here changes a default)
+
+Research checks, default-off features and bench tooling added after v3.0.19. Every measured result, including the negative ones, is kept.
+
+### NN-eval, 303k positions (negative result, not integrated)
+- 303,335 self-play positions (depth-5 labels + game result), H=128, 30 epochs, split by file order (games not shared between train and test). Held-out MSE, best epoch (epoch 3 in both runs, then it overfits: train 0.005, test 0.044):
+  - target 0.5·sigmoid(search score) + 0.5·result: net **0.0375** vs handcrafted `evaluateFast` **0.0293** (constant 0.0749);
+  - target = result only (no dependence on the handcrafted eval): net **0.1257** vs handcrafted **0.1044** (constant 0.1612).
+- The handcrafted eval is better than the net even on the label that does not come from it. Positions inside a game are strongly correlated, so 300k positions are ≈ 10k independent games. No `eval.nn` integration, no match run. Reopening needs regularisation / far more independent games, not just more positions per game.
+
+### "I Ching hexagram" code vs the handcrafted eval (research check, not integrated)
+- `bench/nn/hexa.mjs` + `hexa_an.py`: 6-bit code per position from the engine's own eval groups (sign of: material, activity terms, mobility, king shield/open file, pawn structure, plus "stm has a checking move"); groups are additive (sum = `evaluateFast` within 0.24 cp). 303,335 positions, held-out last 10% of each file.
+- Held-out MSE, target 0.5·sigmoid(search)+0.5·result / result only: constant 0.0749 / 0.1612; 64-class code alone 0.0441 / 0.1211; handcrafted eval 0.0293 / 0.1044; eval + per-class code correction 0.0289 / 0.1040 (paired diff −0.0004 ± 0.0001, CI understated because positions within a game are correlated). The binarised code is strictly less informative than the number it is made from, and adds ≈ 0.4–1.4% on top of it. A linear fit on the raw group values beats a fit on the sum (0.1059 vs 0.1076 vs result) — i.e. what is left is group re-weighting (Texel tuning measured ≈ 0 Elo).
+- Not integrated; no match run.
+
+### NN-eval with a↔h mirror augmentation (negative result)
+- `bench/nn/train.py --mirror`: random file mirror (a↔h) of training positions without castling rights (259,721 of 303,335 eligible). Colour symmetry is already in the stm-relative features.
+- Held-out MSE, best epoch (still epoch 3, then overfits): 0.5·score+0.5·result 0.0356 (was 0.0375; handcrafted 0.0293); result-only 0.1198 (was 0.1257; handcrafted 0.1044). Augmentation helps slightly, the net is still clearly worse than the handcrafted eval. Not integrated.
+
+### budget stop-rule sweep (no change)
+- `search.budgetOpts.softFrac` (shipped 0.6), 200 ms/move, equal mean time (A/B 1.00), A = variant: 0.8 → 57.8% ±8.9 (96 games, spans 50%); 0.45 → 59.9% ±8.4 (96 games, the selecting run).
+- Confirmation of 0.45 on fresh seeds: 57.3% ±8.3 (96) and 50.0% ±8.8 (96). Confirmation runs alone: 53.6% (192 games, 95% CI ≈ 47.6–59.6, spans 50%). All 288 games pooled: 55.7% (≈ +40 Elo, CI ≈ 50.8–60.6) but inflated by selecting the best of several variants. Not confirmed; default stays 0.6.
+- Configs `soft45`, `soft80`, `stab3` added to `bench/match.mjs`.
+- `stab3` (minStableIters 3), A = variant, 200 ms/move, equal time: 47.4% ±9.1 (96) and 45.8% ±8.3 (96); pooled 192 games 46.6% (≈ −24 Elo, CI ≈ 40.6–52.6, spans 50%). No gain; default stays 2.
+
+### NN-eval pipeline (tooling only, negative result)
+- `bench/nn/gen.mjs`, `prep.mjs`, `train.py`: self-play data (depth-5 labels + result), numpy trainer (768→H→1 clipped ReLU), held-out comparison vs the handcrafted `evaluateFast` through a fitted sigmoid.
+- Measured on 71.7k positions (H=64, 30 epochs): held-out MSE net **0.0144** vs handcrafted **0.0062** (constant predictor 0.0497); train MSE 0.002 → strong overfit. Not integrated, no match run.
+- Caveat: labels are search scores of the same handcrafted eval, so the baseline is favoured. A fair test needs ≫1M positions and labels not derived from the baseline.
+
+### bench fix: UCI harness repetition
+
+#### Fixed
+- **`bench/version_match.mjs`: fivefold repetition was detected at the 4th occurrence.** The harness pushed the position *after* each move into the repetition stack, while `Position.status()` already counts the current position (+1), so the current position was counted twice (the engine's own `play()` pushes the position it leaves, which is correct). Games ended as "draw, fivefold repetition" one occurrence early; on a game that was replayed independently the 4th occurrence was at ply 166 and the 5th never came within 200 plies. This is the cause of the higher repetition-draw rate of the UCI harness compared with `bench/match.mjs` that was open since the `ucinewgame` fix. Now the position is pushed before the move.
+- Check, same engine against itself, depth 5, 20 openings × 2 colours, 240-ply cap: before the fix UCI harness 11W 18D 11L (18 fivefold); after the fix 14W 12D 14L (8 fivefold, 4 at the ply cap), **identical to `bench/match.mjs`** on the same openings (14W 12D 14L, 8 fivefold, 4 capped).
+
+#### Notes
+- Every earlier A/B run made with `bench/version_match.mjs` (UCI, e.g. the "strict no-cycle" notes) counted repetition draws too early. That removes games that could have been decisive and pulls the score toward 50%: the measured differences were, if anything, understated, and their intervals are about the sample size actually played. They are not invalidated, but they should not be pooled with runs from `bench/match.mjs` or from the fixed harness without saying so.
+### KPK bitbase (default off)
+
+#### Added
+- `src/engine/kpk.mjs`: exact K+P vs K result, computed at first use (about 0.4 s, no external data) by a level-synchronous fix-point over all 2·64·64·48 placements; also gives the distance to the win (max 39 levels). 222 558 won placements; the table is symmetric under the file mirror.
+- `eval.kpk` (default **false**; UCI `Eval.KPK`; match config `kpk`): when the material is exactly K+P vs K the static eval returns 0 for a draw and `500 + 12·(40 − distance)` for a win, side-to-move relative.
+- `tests/engine.kpk.mjs` (in `npm test`): mirror symmetry, known theory (opposition, rook pawn), agreement with the core's legal-move rules on a deterministic sample, eval hook, colour symmetry.
+
+#### Measured
+- Full independent check (scratch script, not in the suite): the table agrees with the core's own move generator on all 331 352 legal placements (0 mismatches): white to move wins iff some legal move reaches a won position or a queen promotion that is neither captured nor stalemate; black to move wins iff it is mated or every legal move reaches a won position and none captures the pawn.
+- Play test, 60 K+P vs K positions (30 won, 30 drawn by the table), depth 8, 160-ply cap, 120 games with colour swap, `kpk` vs `base`: as the pawn side `kpk` converts **30/30** won positions (`base` 26/30, 4 not converted in the cap); as the lone king `kpk` holds all 30 drawn positions and `base` once lost a drawn one. Overall 52.1% ±6.2 (31W 63D 26L): not significant overall because most positions are decided by the table, not by search; the per-class counts are the result that matters. Conversion is slower (34.5 vs 23.5 plies on the won games converted by both).
+- Two intermediate versions were worse and are kept as notes: a win score of 1500+30·rank (no gradient) made the engine shuffle the king (7 of 30 won positions not converted); a win score of 3000−20·distance made it **prefer staying in K+P to promoting** (the position with a new queen scores about 900), 17/30 converted. The final scale stays below the promoted-queen score.
+- With `eval.kpk` off the engine is unchanged (same moves, scores and nodes on the 5-position parity set).
+
+#### Ordinary games (A/B, `kpk` vs `base`, openings suite, depth 5, 300-ply cap)
+- 3 runs of 106 games (seed 1 in suite order; seeds 2 and 3 with `--variety`): 36W 24D 46L, 38W 24D 44L, 39W 23D 44L. Pooled 318 games: 113W 71D 134L, 46.7% ±4.8, −23 Elo [−57; +11]. Not significant, but no sign of a gain and a lean to the negative; the runs reuse the same 53 openings, so they are not independent.
+- Only 2 of the first 106 games actually reached K+P vs K on the board; the difference comes from the search seeing K+P vs K leaves in pawn endings (a leaf scored 500..970 or 0 where the plain eval gave a few hundred). Cause of the lean not diagnosed.
+- Decision: `eval.kpk` stays **off**. The bitbase is exact and useful for endgame work (and for a future tablebase-style probe at the root only), but as a leaf eval it has no measured benefit in normal play.
+
+#### Rejected (measured or analysed this session; no code)
+- Graph/spectral analyzer (SSA-01, Ihara zeta): on 1000 positions the depth-3 transposition graph adds +0.14 CV R² to a baseline for the cost of an alpha-beta search (log nodes at depth 6, R² 0.24 vs 0.09) but nothing for move stability or score change (R² 0–0.03); the spectral radius of the finite-horizon graph is identically 0 (nilpotent adjacency). Not built.
+- SCL / relation algebra / structural state-space reduction specs: overlap with `structure.mjs`, `percept.mjs`, `explain.mjs`, `belnap.mjs`; no measurable-gain hypothesis. Not built. KPK was the only directly usable part.
+### opening book (opt-in)
+
+#### Added
+- `src/engine/book.mjs`: a built-in opening book of 49 mainstream lines (SAN, 513 distinct moves, about 500 positions), compiled at first use through the engine's own move generator; no external data. A move's weight is the number of lines that play it; selection is weighted random (inject a seeded `rnd` for tests). Position identity is board + side to move + castling rights + en passant only when a capture is legal (the engine's hash carries the square after every double push and would split transpositions). It stops after move 12.
+- UCI option `OwnBook` (check, **default false**): when on, `go` plays a book move first (`info string book <move> weight <n>`), otherwise searches as before. With the option off the engine is unchanged.
+- `tests/engine.book.mjs` (in `npm test`, 13 checks): every line compiles (an illegal move throws), every stored move is legal where offered, seeded selection is reproducible and follows the weights, no move outside the book or past the cap, transpositions, UCI default off and on.
+
+#### Quality control (measured)
+- The first draft had 54 lines / 672 moves written from memory. Each move was searched: the engine's best move at depth 6 against the book move (score after the book move at depth 5, negated). Median loss 5 cp, 90th percentile 54, max 184; 53 moves lost more than 60 cp, two of them clear mistakes in my lines (a Trompowsky recapture, a Caro-Kann ...Nd7). Those 53 were re-searched at depth 8: 23 stayed above 60 cp (3 above 100). Lines are cut before such a move: 54 → 49 lines (five vanished, including the Alapin and the Caro-Kann lines, which the engine rates below 1.e4/…e5-style alternatives). After pruning: 513 moves, median loss 4 cp, none above 100 cp at depth 6 (24 above 60, not stable at depth 8).
+- So the book is the engine's opinion of mainstream moves, not theory; it only proposes moves that the core has confirmed legal.
+
+#### Not measured / discarded
+- A start-position match (book vs search, fixed depth) was run and **discarded**: the search side is deterministic, so the 60 games contained 3 distinct games (30 identical games with the book side as Black, where the book was never reached). Its +161 Elo is meaningless. No strength claim is made for the book; its purpose is variety and avoiding weak first moves in games from the standard start, and it would not show in paired-opening matches anyway.
+- Not wired into the browser UI (it uses the bundled single-file build).
+
+---
+
 ## [3.0.19] — 2026-12-10
 
 Audit v3.0.19 implementation pass (evidence-first). No search/eval defaults changed, no new Elo/strength claim, no CI/release workflow changes.
@@ -33,79 +109,6 @@ Formal release of the consolidated `main` line (carrying forward the v3.0.17 con
 - **Release snapshot:** Added `ver/SUBIT_CHESS_v3.0.18/` (`RELEASE.md` and `subit_chess_v3.0.18.html`). No search/eval default changes and no new Elo claim.
 
 ## [3.0.17] — 2026-12-09
-## [Unreleased] (cont.) — NN-eval, 303k positions (negative result, not integrated)
-- 303,335 self-play positions (depth-5 labels + game result), H=128, 30 epochs, split by file order (games not shared between train and test). Held-out MSE, best epoch (epoch 3 in both runs, then it overfits: train 0.005, test 0.044):
-  - target 0.5·sigmoid(search score) + 0.5·result: net **0.0375** vs handcrafted `evaluateFast` **0.0293** (constant 0.0749);
-  - target = result only (no dependence on the handcrafted eval): net **0.1257** vs handcrafted **0.1044** (constant 0.1612).
-- The handcrafted eval is better than the net even on the label that does not come from it. Positions inside a game are strongly correlated, so 300k positions are ≈ 10k independent games. No `eval.nn` integration, no match run. Reopening needs regularisation / far more independent games, not just more positions per game.
-
-## [Unreleased] (cont.) — "I Ching hexagram" code vs the handcrafted eval (research check, not integrated)
-- `bench/nn/hexa.mjs` + `hexa_an.py`: 6-bit code per position from the engine's own eval groups (sign of: material, activity terms, mobility, king shield/open file, pawn structure, plus "stm has a checking move"); groups are additive (sum = `evaluateFast` within 0.24 cp). 303,335 positions, held-out last 10% of each file.
-- Held-out MSE, target 0.5·sigmoid(search)+0.5·result / result only: constant 0.0749 / 0.1612; 64-class code alone 0.0441 / 0.1211; handcrafted eval 0.0293 / 0.1044; eval + per-class code correction 0.0289 / 0.1040 (paired diff −0.0004 ± 0.0001, CI understated because positions within a game are correlated). The binarised code is strictly less informative than the number it is made from, and adds ≈ 0.4–1.4% on top of it. A linear fit on the raw group values beats a fit on the sum (0.1059 vs 0.1076 vs result) — i.e. what is left is group re-weighting (Texel tuning measured ≈ 0 Elo).
-- Not integrated; no match run.
-
-## [Unreleased] (cont.) — NN-eval with a↔h mirror augmentation (negative result)
-- `bench/nn/train.py --mirror`: random file mirror (a↔h) of training positions without castling rights (259,721 of 303,335 eligible). Colour symmetry is already in the stm-relative features.
-- Held-out MSE, best epoch (still epoch 3, then overfits): 0.5·score+0.5·result 0.0356 (was 0.0375; handcrafted 0.0293); result-only 0.1198 (was 0.1257; handcrafted 0.1044). Augmentation helps slightly, the net is still clearly worse than the handcrafted eval. Not integrated.
-
-## [Unreleased] (cont.) — budget stop-rule sweep (no change)
-- `search.budgetOpts.softFrac` (shipped 0.6), 200 ms/move, equal mean time (A/B 1.00), A = variant: 0.8 → 57.8% ±8.9 (96 games, spans 50%); 0.45 → 59.9% ±8.4 (96 games, the selecting run).
-- Confirmation of 0.45 on fresh seeds: 57.3% ±8.3 (96) and 50.0% ±8.8 (96). Confirmation runs alone: 53.6% (192 games, 95% CI ≈ 47.6–59.6, spans 50%). All 288 games pooled: 55.7% (≈ +40 Elo, CI ≈ 50.8–60.6) but inflated by selecting the best of several variants. Not confirmed; default stays 0.6.
-- Configs `soft45`, `soft80`, `stab3` added to `bench/match.mjs`.
-- `stab3` (minStableIters 3), A = variant, 200 ms/move, equal time: 47.4% ±9.1 (96) and 45.8% ±8.3 (96); pooled 192 games 46.6% (≈ −24 Elo, CI ≈ 40.6–52.6, spans 50%). No gain; default stays 2.
-
-## [Unreleased] (cont.) — NN-eval pipeline (tooling only, negative result)
-- `bench/nn/gen.mjs`, `prep.mjs`, `train.py`: self-play data (depth-5 labels + result), numpy trainer (768→H→1 clipped ReLU), held-out comparison vs the handcrafted `evaluateFast` through a fitted sigmoid.
-- Measured on 71.7k positions (H=64, 30 epochs): held-out MSE net **0.0144** vs handcrafted **0.0062** (constant predictor 0.0497); train MSE 0.002 → strong overfit. Not integrated, no match run.
-- Caveat: labels are search scores of the same handcrafted eval, so the baseline is favoured. A fair test needs ≫1M positions and labels not derived from the baseline.
-
-## [Unreleased] — bench fix: UCI harness repetition
-
-### Fixed
-- **`bench/version_match.mjs`: fivefold repetition was detected at the 4th occurrence.** The harness pushed the position *after* each move into the repetition stack, while `Position.status()` already counts the current position (+1), so the current position was counted twice (the engine's own `play()` pushes the position it leaves, which is correct). Games ended as "draw, fivefold repetition" one occurrence early; on a game that was replayed independently the 4th occurrence was at ply 166 and the 5th never came within 200 plies. This is the cause of the higher repetition-draw rate of the UCI harness compared with `bench/match.mjs` that was open since the `ucinewgame` fix. Now the position is pushed before the move.
-- Check, same engine against itself, depth 5, 20 openings × 2 colours, 240-ply cap: before the fix UCI harness 11W 18D 11L (18 fivefold); after the fix 14W 12D 14L (8 fivefold, 4 at the ply cap), **identical to `bench/match.mjs`** on the same openings (14W 12D 14L, 8 fivefold, 4 capped).
-
-### Notes
-- Every earlier A/B run made with `bench/version_match.mjs` (UCI, e.g. the "strict no-cycle" notes) counted repetition draws too early. That removes games that could have been decisive and pulls the score toward 50%: the measured differences were, if anything, understated, and their intervals are about the sample size actually played. They are not invalidated, but they should not be pooled with runs from `bench/match.mjs` or from the fixed harness without saying so.
-## [Unreleased] (cont.) — KPK bitbase (default off)
-
-### Added
-- `src/engine/kpk.mjs`: exact K+P vs K result, computed at first use (about 0.4 s, no external data) by a level-synchronous fix-point over all 2·64·64·48 placements; also gives the distance to the win (max 39 levels). 222 558 won placements; the table is symmetric under the file mirror.
-- `eval.kpk` (default **false**; UCI `Eval.KPK`; match config `kpk`): when the material is exactly K+P vs K the static eval returns 0 for a draw and `500 + 12·(40 − distance)` for a win, side-to-move relative.
-- `tests/engine.kpk.mjs` (in `npm test`): mirror symmetry, known theory (opposition, rook pawn), agreement with the core's legal-move rules on a deterministic sample, eval hook, colour symmetry.
-
-### Measured
-- Full independent check (scratch script, not in the suite): the table agrees with the core's own move generator on all 331 352 legal placements (0 mismatches): white to move wins iff some legal move reaches a won position or a queen promotion that is neither captured nor stalemate; black to move wins iff it is mated or every legal move reaches a won position and none captures the pawn.
-- Play test, 60 K+P vs K positions (30 won, 30 drawn by the table), depth 8, 160-ply cap, 120 games with colour swap, `kpk` vs `base`: as the pawn side `kpk` converts **30/30** won positions (`base` 26/30, 4 not converted in the cap); as the lone king `kpk` holds all 30 drawn positions and `base` once lost a drawn one. Overall 52.1% ±6.2 (31W 63D 26L): not significant overall because most positions are decided by the table, not by search; the per-class counts are the result that matters. Conversion is slower (34.5 vs 23.5 plies on the won games converted by both).
-- Two intermediate versions were worse and are kept as notes: a win score of 1500+30·rank (no gradient) made the engine shuffle the king (7 of 30 won positions not converted); a win score of 3000−20·distance made it **prefer staying in K+P to promoting** (the position with a new queen scores about 900), 17/30 converted. The final scale stays below the promoted-queen score.
-- With `eval.kpk` off the engine is unchanged (same moves, scores and nodes on the 5-position parity set).
-
-### Ordinary games (A/B, `kpk` vs `base`, openings suite, depth 5, 300-ply cap)
-- 3 runs of 106 games (seed 1 in suite order; seeds 2 and 3 with `--variety`): 36W 24D 46L, 38W 24D 44L, 39W 23D 44L. Pooled 318 games: 113W 71D 134L, 46.7% ±4.8, −23 Elo [−57; +11]. Not significant, but no sign of a gain and a lean to the negative; the runs reuse the same 53 openings, so they are not independent.
-- Only 2 of the first 106 games actually reached K+P vs K on the board; the difference comes from the search seeing K+P vs K leaves in pawn endings (a leaf scored 500..970 or 0 where the plain eval gave a few hundred). Cause of the lean not diagnosed.
-- Decision: `eval.kpk` stays **off**. The bitbase is exact and useful for endgame work (and for a future tablebase-style probe at the root only), but as a leaf eval it has no measured benefit in normal play.
-
-### Rejected (measured or analysed this session; no code)
-- Graph/spectral analyzer (SSA-01, Ihara zeta): on 1000 positions the depth-3 transposition graph adds +0.14 CV R² to a baseline for the cost of an alpha-beta search (log nodes at depth 6, R² 0.24 vs 0.09) but nothing for move stability or score change (R² 0–0.03); the spectral radius of the finite-horizon graph is identically 0 (nilpotent adjacency). Not built.
-- SCL / relation algebra / structural state-space reduction specs: overlap with `structure.mjs`, `percept.mjs`, `explain.mjs`, `belnap.mjs`; no measurable-gain hypothesis. Not built. KPK was the only directly usable part.
-## [Unreleased] (cont.) — opening book (opt-in)
-
-### Added
-- `src/engine/book.mjs`: a built-in opening book of 49 mainstream lines (SAN, 513 distinct moves, about 500 positions), compiled at first use through the engine's own move generator; no external data. A move's weight is the number of lines that play it; selection is weighted random (inject a seeded `rnd` for tests). Position identity is board + side to move + castling rights + en passant only when a capture is legal (the engine's hash carries the square after every double push and would split transpositions). It stops after move 12.
-- UCI option `OwnBook` (check, **default false**): when on, `go` plays a book move first (`info string book <move> weight <n>`), otherwise searches as before. With the option off the engine is unchanged.
-- `tests/engine.book.mjs` (in `npm test`, 13 checks): every line compiles (an illegal move throws), every stored move is legal where offered, seeded selection is reproducible and follows the weights, no move outside the book or past the cap, transpositions, UCI default off and on.
-
-### Quality control (measured)
-- The first draft had 54 lines / 672 moves written from memory. Each move was searched: the engine's best move at depth 6 against the book move (score after the book move at depth 5, negated). Median loss 5 cp, 90th percentile 54, max 184; 53 moves lost more than 60 cp, two of them clear mistakes in my lines (a Trompowsky recapture, a Caro-Kann ...Nd7). Those 53 were re-searched at depth 8: 23 stayed above 60 cp (3 above 100). Lines are cut before such a move: 54 → 49 lines (five vanished, including the Alapin and the Caro-Kann lines, which the engine rates below 1.e4/…e5-style alternatives). After pruning: 513 moves, median loss 4 cp, none above 100 cp at depth 6 (24 above 60, not stable at depth 8).
-- So the book is the engine's opinion of mainstream moves, not theory; it only proposes moves that the core has confirmed legal.
-
-### Not measured / discarded
-- A start-position match (book vs search, fixed depth) was run and **discarded**: the search side is deterministic, so the 60 games contained 3 distinct games (30 identical games with the book side as Black, where the book was never reached). Its +161 Elo is meaningless. No strength claim is made for the book; its purpose is variety and avoiding weak first moves in games from the standard start, and it would not show in paired-opening matches anyway.
-- Not wired into the browser UI (it uses the bundled single-file build).
-
----
-
-## [3.0.17] — 2026-11-26 (consolidation, candidate)
 
 Consolidation of two lines that diverged at f3029ca: the release line `main` (v3.0.16.0: field dynamics, perf micro-opts, default-off hooks) and the strength line (`v3.0.16` branch, listed below as [3.0.16 strength line]). Engine files `search.mjs`, `core.mjs`, `evaluate.mjs`, `index.mjs` come from the strength line (its measured gain, +49 Elo at 400 ms/move vs 8bdc3f4, applies to them); from `main` were taken `field.mjs` and the FD hooks (`eval.fdAttackWeight`, `fdPinDiscount`, `fdPressure`, `pos.attackWeight`; all default off). See the entry [3.0.17 merge notes] for what was not ported.
 

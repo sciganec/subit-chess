@@ -18,8 +18,8 @@
 
 import { shouldStop } from './budget.mjs';
 import {
-  WHITE, BLACK, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING,
-  MATERIAL, pieceType, rankOf, opposite, moveToUci, MOVE_FROM, MOVE_TO, MOVE_FLAGS,
+  WHITE, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING,
+  MATERIAL, pieceType, rankOf, opposite, MOVE_FROM, MOVE_TO, MOVE_FLAGS,
   MOVE_PROMO, FLAG_CAPTURE, FLAG_PROMO, FLAG_EP, FLAG_CASTLE,
   KNIGHT_DELTAS, BISHOP_DIRS, ROOK_DIRS
 } from './core.mjs';

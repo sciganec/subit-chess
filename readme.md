@@ -7,7 +7,7 @@ UI that shows what the engine is actually thinking.
 Single-file HTML — no build step for the end user, no server, no CDN, no network access.
 
 **Latest release: v3.0.19** — audit v3.0.19 implementation pass (evidence-first, default-off): SPRT/nodes bench harness, pawn-hash eval cache, TT-move probe with legality guard, and gated search/eval hooks (improving, history gravity, 1/2-ply continuation history, capture history, pawn correction history, ProbCut, singular extension, hanging/pawn-threat/king-danger). No default behavior changes and no new Elo/strength claim.
-Release notes: [`CHANGELOG.md`](CHANGELOG.md) — [3.0.19].0.18] and [3.0.17].
+Release notes: [`CHANGELOG.md`](CHANGELOG.md) — [3.0.19], [3.0.18] and [3.0.17].
 
 ## Quick start
 
@@ -116,13 +116,13 @@ node bench/gate7.mjs --depth 4 --mates --out results/gate7-targeted-vs-uniform-f
 ```
 src/engine/     ES-module engine core (16 modules)
 build/          shell.html (UI) + bundle.mjs (inlines src/engine into one HTML)
-src/            subit_chess_v3.0.17.html  — shipped single-file engine (built)
+src/            subit_chess_v<version>.html  — shipped single-file engine (built; the current one matches package.json)
                 subit_chess_v2.2.0.html ← legacy v2 engine (diffusion/ρ_s, kept for reference)
 index.html      copy of the shipped v3 file (convenience)
 tests/          core.perft, engine.smoke/plans/eval/verify/topology/differential/field/audit/
                 audit2/audit309/tactics/driver/learn/uncertainty/gate7/worker, app.dom (jsdom UI)
 bench/          match.mjs ablation harness, gate7.mjs verification harness, fens/
-docs/           USER-MANUAL.md, ROADMAP.md, DECISIONS.md, theory/ (52 specs), spec/, papers/
+docs/           USER-MANUAL.md, UCI-OPTIONS.md, ROADMAP.md, DECISIONS.md, theory/ (52 specs), spec/, papers/
 ver/            release snapshots per version, including v3.0.10/ and v3.0.11/
 runners/        legacy v1.9.1 Node CLI (not used by v3 — see "Honest limitations")
 ```
@@ -132,7 +132,7 @@ runners/        legacy v1.9.1 Node CLI (not used by v3 — see "Honest limitatio
 ```bash
 npm install                # only devDependency: jsdom (UI smoke test)
 npm run build              # node build/bundle.mjs → versioned src HTML + index.html
-npm test                   # v3 suite: 19 files incl. field, audit311, tactics, gate7, worker + UI
+npm test                   # full suite: test:engine (34 files incl. field, audit311, tactics, gate7, KPK, book) + test:app (worker + jsdom UI)
 npm run test:engine        # engine only
 npm run test:app           # worker embedding + jsdom UI smoke test
 npm run test:worker        # the embedded worker source runs and answers
@@ -188,7 +188,7 @@ See [`CHANGELOG.md`](CHANGELOG.md) § [3.0.11] for the full list of changes and 
 - [`docs/theory/`](docs/theory) — 88 theory documents; the implementation targets only the
   subset named in the ADRs (`05` search architecture, `11` strategic plan generation, `25`
   ablations, `31`/`32`/`33`/`36` computational architecture, verification, complexity and
-  decision theory). `48`–`80` are research drafts. The five new documents (`81-99/` plus
+  decision theory). `48`–`80` are research drafts. The five new documents (`81-100/` plus
   `article_04.md`/`article_05.md`) are **research-only and non-binding** in v3.0.11.
 - [`docs/spec/`](docs/spec) and [`docs/papers/`](docs/papers) — historical specs and papers
   (v1.8.x-v1.9.1 era: S₀ grammar, ρ_s policy, diffusion generator). Kept for provenance; they
@@ -210,7 +210,7 @@ See [`CHANGELOG.md`](CHANGELOG.md) § [3.0.11] for the full list of changes and 
   is no external sparring result, no independent oracle, and no canonical conformance test.
   Gate 4 literal coverage, Gate 5 external validation, Gate 6's d9-in-6s target and the W08
   stress run remain open.
-- **The new theory is research-only.** `docs/theory/81-99/` (including the autonomous
+- **The new theory is research-only.** `docs/theory/old/81-100/` (including the autonomous
   experimentation framework draft) and `docs/theory/article_04.md`/`article_05.md` are
   included for research and roadmap input. They are not binding for v3.0.11, do not add
   conformance claims, and do not override ADR 0019, 0022 or 0023.

@@ -18,7 +18,7 @@
 
 import {
   WHITE, BLACK, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING,
-  MATERIAL, PHASE_TOTAL, pieceType, rankOf, fileOf, opposite, squareName, moveToUci,
+  MATERIAL, PHASE_TOTAL, pieceType, rankOf, fileOf, opposite,
   KNIGHT_DELTAS, BISHOP_DIRS, ROOK_DIRS, QUEEN_DIRS
 } from './core.mjs';
 import { Percept } from './percept.mjs';

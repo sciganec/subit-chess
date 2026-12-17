@@ -11,7 +11,7 @@
  *
  * It runs on request, after the search; it costs extra searches (one per alternative) and is not used in play.
  */
-import { WHITE, MOVE_FLAGS, FLAG_CAPTURE, FLAG_PROMO, FLAG_EP, FLAG_CASTLE, pieceType, KING, moveToUci } from './core.mjs';
+import { MOVE_FLAGS, FLAG_CAPTURE, FLAG_PROMO, FLAG_EP, FLAG_CASTLE, moveToUci } from './core.mjs';
 import { moveToSan } from './core.mjs';
 import { SVF_COMPONENTS } from './evaluate.mjs';
 import { structuralDelta } from './structure.mjs';
