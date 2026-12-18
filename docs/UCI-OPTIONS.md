@@ -5,7 +5,7 @@ when an option is added. Defaults are the shipped values: every option marked **
 
 | Option | Type | Default | Range | Notes |
 |---|---|---|---|---|
-| Hash | spin | 64 | 1–1024 |  |
+| Hash | spin | 64 | 1–1024 | accepted but **has no effect** (transposition table size is fixed) |
 | OwnBook | check | false |  | **opt-in** built-in opening book (src/engine/book.mjs), first 12 full moves, weighted random |
 | TT.MaxAge | spin | 0 | 0–10 |  |
 | Threads | spin | 1 | 1–64 | Lazy SMP helper threads |

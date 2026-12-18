@@ -494,6 +494,7 @@ async function runUci() {
   const rl = await import('node:readline');
   const iface = rl.createInterface({ input: process.stdin, crlfDelay: Infinity });
   const engine = new Engine();
+  engine.setFEN(Position.start().fen());   // `go` before any `position` searches the start position instead of an empty board
   let searching = false;
   let ownBook = false;   // opt-in: consult the built-in opening book before searching
   const send = (s) => process.stdout.write(String(s) + '\n');
@@ -590,10 +591,14 @@ async function runUci() {
       const movesPart = movesIdx >= 0 ? rest.slice(movesIdx + 7).trim() : '';
       if (posPart.startsWith('startpos')) fen = Position.start().fen();
       else if (posPart.startsWith('fen ')) fen = posPart.slice(4).trim();
-      engine.setFEN(fen);
+      // an invalid FEN must not kill the process (it used to throw out of the line handler);
+      // the previous position stays in place and the GUI is told why
+      try { engine.setFEN(fen); } catch (e) { send(`info string invalid position ignored: ${String(e.message || e).slice(0, 160)}`); return; }
       if (movesPart) {
         for (const u of movesPart.split(/\s+/).filter(Boolean)) {
-          try { engine.play(u); } catch {}
+          let ok = false;
+          try { ok = !!engine.play(u); } catch { ok = false; }
+          if (!ok) { send(`info string illegal move ${u} ignored, rest of the move list dropped`); break; }
         }
       }
       return;
@@ -609,12 +614,21 @@ async function runUci() {
         if (k === 'depth') { opts.depth = Number(v); i++; }
         else if (k === 'movetime') { opts.timeMs = Number(v); i++; }
         else if (k === 'nodes') { opts.nodes = Number(v); i++; }
-        else if (k === 'infinite') { opts.depth = 99; }
+        else if (k === 'infinite') { opts.infinite = true; }
         else if (k === 'wtime') { wtime = Number(v); i++; }
         else if (k === 'btime') { btime = Number(v); i++; }
         else if (k === 'winc') { winc = Number(v); i++; }
         else if (k === 'binc') { binc = Number(v); i++; }
         else if (k === 'movestogo') { movestogo = Number(v); i++; }
+      }
+      // sanitise numbers from the wire: NaN, negatives and absurd depths used to reach the search unchecked
+      if (!Number.isFinite(opts.depth) || opts.depth < 1) delete opts.depth; else opts.depth = Math.min(64, Math.floor(opts.depth));
+      if (!Number.isFinite(opts.timeMs) || opts.timeMs < 1) delete opts.timeMs;
+      if (!Number.isFinite(opts.nodes) || opts.nodes < 1) delete opts.nodes;
+      if (opts.infinite) {
+        // the search is synchronous, so a later `stop` cannot interrupt it: `infinite` gets a bounded budget
+        delete opts.infinite;
+        if (!opts.depth && !opts.timeMs && !opts.nodes) { opts.timeMs = 10000; opts.fixedTime = true; send('info string infinite is bounded to 10 s (stop cannot interrupt a running search)'); }
       }
       if (!opts.depth && !opts.timeMs && !opts.nodes) {
         const turn = engine.pos.turn; // WHITE=0, BLACK=1

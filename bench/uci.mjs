@@ -67,7 +67,7 @@ function setPosition(tokens) {
     while (i < tokens.length && tokens[i] !== 'moves') parts.push(tokens[i++]);
     fen = parts.join(' ');
   }
-  engine.setFEN(fen);
+  try { engine.setFEN(fen); } catch (e) { send(`info string invalid position ignored: ${String(e.message || e).slice(0, 160)}`); return; }
   if (tokens[i] === 'moves') {
     for (i++; i < tokens.length; i++) {
       const r = engine.play(tokens[i]);
@@ -92,7 +92,7 @@ function go(tokens) {
     else if (k === 'infinite') g.infinite = true;
   }
   const opts = {};
-  if (g.depth) opts.depth = Number(g.depth);
+  if (g.depth && Number(g.depth) >= 1) opts.depth = Math.min(64, Math.floor(Number(g.depth)) || 1);
   else if (defaultDepth) opts.depth = defaultDepth;
   if (g.nodes) opts.nodes = Number(g.nodes);
   const white = engine.fen.split(' ')[1] === 'w';

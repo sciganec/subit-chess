@@ -1143,10 +1143,13 @@ export class Position {
     if (w.length === 0 && b.length === 0) return true;
     if (minorOnly(w) && b.length === 0) return true;
     if (minorOnly(b) && w.length === 0) return true;
-    if (w.length === 1 && b.length === 1 && w[0].t === BISHOP && b[0].t === BISHOP) {
-      const cw = ((w[0].sq >> 4) + (w[0].sq & 7)) & 1;
-      const cb = ((b[0].sq >> 4) + (b[0].sq & 7)) & 1;
-      return cw === cb;
+    // FIDE 5.2.2: only kings and bishops, every bishop on the same colour complex, is a dead position
+    // whatever the number of bishops on either side (reachable through under-promotion). The earlier
+    // test covered one bishop each only; found by differential fuzzing against python-chess.
+    const all = w.concat(b);
+    if (all.length >= 2 && all.every((x) => x.t === BISHOP)) {
+      const c0 = ((all[0].sq >> 4) + (all[0].sq & 7)) & 1;
+      return all.every((x) => ((((x.sq >> 4) + (x.sq & 7)) & 1) === c0));
     }
     return false;
   }

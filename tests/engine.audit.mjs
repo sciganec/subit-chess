@@ -112,6 +112,15 @@ check('K+2N vs K NOT dead',
   !IM('4k3/8/8/8/8/8/8/2N1NK2 w - - 0 1'));
 check('K+R vs K NOT dead',
   !IM('4k3/8/8/8/8/8/8/2R1K3 w - - 0 1'));
+// a1,c1,g1 are dark squares, h1 is light. Several bishops on one colour complex are a dead position (FIDE 5.2.2); a bishop on the other colour is not
+check('K+2B (same colour) vs K dead',
+  IM('4k3/8/8/8/8/8/8/B1B1K3 w - - 0 1'));
+check('K+2B (same colour) vs K+B (same colour) dead',
+  IM('4k3/8/8/8/8/8/8/B1B1K1b1 w - - 0 1'));
+check('K+2B (opposite colours) vs K NOT dead',
+  !IM('4k3/8/8/8/8/8/8/BB2K3 w - - 0 1'));
+check('K+2B (same colour) vs K+B (other colour) NOT dead',
+  !IM('4k3/8/8/8/8/8/8/B1B1K2b w - - 0 1'));
 
 /* ================================================================== *
  * §6.3  53-bit Zobrist key
