@@ -586,6 +586,7 @@ export function runMatch(opts) {
     games.push(Object.assign({}, r, { score, fen, aWhite, opener: i % suite.length }));
     if (opts.sprt && (i % 2 === 1)) {
       sprt = sprtStatus(wins, draws, losses, opts.elo0 ?? 0, opts.elo1 ?? 15, opts.alpha ?? 0.05, opts.beta ?? 0.05);
+      if ((i + 1) % 20 === 0) console.error(`  [sprt ${opts.a} vs ${opts.b}] ${i + 1} games ${wins}W ${draws}D ${losses}L  LLR ${sprt.llr.toFixed(2)} [${sprt.la.toFixed(2)}, ${sprt.lb.toFixed(2)}]`);
       if (sprt.decision !== 'CONTINUE') break;
     }
   }
