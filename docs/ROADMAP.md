@@ -1,6 +1,6 @@
 # Roadmap
 
-Direction for **subit-chess** after v3.0.11.
+Direction for **subit-chess** after v3.0.19 (the gate sections below are the history of v3.0.11 – v3.0.16 and stay as the pre-registered record).
 
 Guiding principles (unchanged):
 - **Evidence over ambition.** Every next step has a pre-registered gate.
@@ -14,7 +14,47 @@ teacher pipeline and the diffusion generator were removed in v3 — see
 
 ---
 
-## Current state - v3.0.16.0 (released 2026-11-26)
+## Plan v3.0.19 → v3.1 → v4.0 (2026-12-18)
+
+Evidence base: `main` @ v3.0.19 plus `docs/AUDIT_2026-12-17.md` (profile, differential fuzzing, UCI faults) and the `[Unreleased]` measurements in `CHANGELOG.md`
+(budget stop-rule sweep, KPK, NN eval, hexagram check: all null or negative). Every phase has a gate and a kill criterion; claims need an interval, not a point.
+
+### Phase 0 — ground truth that costs no games (do first)
+* **Forced-mate suite** (`bench/fens/mates.epd`, mate in 1–4, generated and *proved* by an exhaustive solver that shares no code with the engine) and `bench/epd_check.mjs` (`bm`/`am`, depth or node budget, exit code ≠ 0 below a threshold). Self-contained ground truth, no Elo noise, catches search/pruning regressions that 200-game matches cannot.
+* Keep `bench/fuzz/` runnable before every release (legal moves, hashes, UCI faults).
+* Gate: suite committed, solved at depth ≤ 2·N for mate in N, and wired into the Phase-1 gate below. Kill: none (it is infrastructure).
+
+### Phase 1 — switch on the default-off hooks, one at a time (`v3.1.0-alpha`)
+* Tool: `bench/match.mjs --sprt --elo0 0 --elo1 15 --alpha 0.05 --beta 0.05 --nodes N --variety`, one hook per run against `base`. Configs exist: `gravity`, `capthist`, `cont1`, `cont12`, `improving`, `probcut`, `singular`, `kingdanger`, `hanging`, `pawnthreat` (weights are first guesses, untuned).
+* Order by prior (what other engines gain most from, cheapest first): `gravity` → `capthist` → `cont1`/`cont12` → `improving` → `probcut` → `singular` → eval terms (`kingdanger`, `hanging`, `pawnthreat`).
+* **Budget, stated honestly.** An SPRT [0, 15] at α = β = 0.05 needs on the order of 1,300–2,000 games per hook even for a null result. The measured throughput on 2 cores is ≈ 4 games/min at 200 ms/move (fixed `--nodes` is used to make runs deterministic and shorter), so one hook costs hours, ten hooks days. Do not run SPRT at 100 games and read the point estimate: the earlier sweeps (`softFrac`, `stab3`, `omega`) show what ±50 Elo noise looks like.
+* Gate: SPRT accepts H1 **and** the Phase-0 suite and `gauntlet_strength.mjs` do not regress. Kill: H0 accepted, or no decision after 2,000 games → leave default-off and record it in the CHANGELOG (ADR 0023 precedent). Accepted hooks are then tested *together* once, since gains are not additive.
+
+### Phase 2 — throughput (Gate 6), only with a measured target
+Profile (depth 8): `evaluateFast` 21 %, `quiescence` 11 %, `generateMoves` 11 %, `scoreMoves` 11 %, `isAttacked` 8 %, GC 2 %.
+* **TT move before move generation**: parity-checkable (identical move and node counts), small expected gain. Caveat: an earlier lazy-selection attempt changed nothing measurable (≈ 290k nps either way), and my own two micro-optimisations in `scoreMoves`/`quiescence` were within noise. Accept only with a measured speed-up over ≥ 5 alternating runs.
+* **Bitboards in `core.mjs`**: the largest possible win and by far the largest risk. The differential fuzzer (`bench/fuzz/`), `movegen_oracle`, `conformance` and perft are now the safety net, so it can be attempted, but first write a micro-benchmark of `isAttacked` / movegen on a bitboard prototype and proceed only if it is ≥ 1.5× on its own. Kill: < 1.3× end to end.
+* Incremental eval / mobility masks: after the profile shows `evaluateFast` still ≥ 15 % post-bitboards.
+* Gate: nps measured on the same machine in alternating runs, node counts identical, all engine tests and the fuzzer clean.
+
+### Phase 3 — external validation (Gate 5)
+* Elo anchor with `bench/anchor.py` / `bench/uci_vs_uci.py` against Stockfish `UCI_Elo` (100+ games, colour-paired, several books); report as "vs a limited-strength Stockfish", never as a human rating.
+* Engine side of the anchor needs: UCI `stop` that really stops (search in a worker with a shared stop flag), `Hash` option that does something, `bestmove` in dead positions (see the audit).
+* Rebase or retire the unmerged branches (`feat/subit-qi-v0.1.1`, `v3.0-alpha`, `work/subit-cpu-core-v0.1`) and the already-merged `work/3.0.18*` ones.
+
+### Phase 4 — SUBIT-specific layers: only where a measurable hypothesis exists
+* Kept: UI panels for `field.mjs` / `explain.mjs` (no effect on search, so no Elo claim).
+* Demoted: **Belnap/Ω at the root for time control** — the stop rule already uses instability, move change and score drift; the Ω gate measured −47 Elo (not significant) and four budget variants were null. **KPK at the root** — only 2 of 106 ordinary games reached K+P vs K, so the expected gain is ≈ 0; the leaf version pooled −23 Elo [−57, +11], not significant, *not proven harmful*.
+* Open correctness item: ep square in the Zobrist key after non-capturable double pushes (FIDE repetition, ≈ 1 in 55,000 positions); needs a re-baseline of node counts.
+
+### Phase 5 — NNUE (v4.0), a data project before it is an engine project
+* The negative results (303 k positions, MSE 0.0375 vs 0.0293 handcrafted; mirror augmentation 0.0356) say: positions from the same game are not independent, and labels from the handcrafted eval cap the student at the teacher.
+* Needs ≥ 2–5 M positions, 1–2 per game, labelled by something stronger than the handcrafted eval (deeper search or game result with a strong teacher). At the measured generation rate (≈ 2.7 k positions/min on 2 cores) 5 M positions is ≈ 30 hours of CPU, so budget the data first.
+* Architecture (768 → 128)×2 → 1 with an incremental accumulator, int16 weights (~120–180 KB in the HTML). Gate: held-out loss below the handcrafted baseline *before* any integration; then SPRT like any hook. Kill: no held-out win at 2 M positions.
+
+---
+
+## History: state at v3.0.16.0 (released 2026-11-26)
 
 v3.0.16.0 is a formalized release snapshot after v3.0.15. **No Elo gain has been established; no external strength claim.** No accepted external anchor.
 
