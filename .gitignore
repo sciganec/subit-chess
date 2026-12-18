@@ -5,4 +5,4 @@ results/*.json
 *.log
 .DS_Store
 .idea/
-.vscode/
+.vscode/__pycache__/

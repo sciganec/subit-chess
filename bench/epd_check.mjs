@@ -31,7 +31,7 @@ const merge = (t, u) => { for (const k of Object.keys(u)) { if (u[k] && typeof u
 const makeParams = () => merge(cloneParams(DEFAULT_PARAMS), CONFIGS[cfgName].params || {});
 const norm = (s) => s.replace(/[+#!?]/g, '');
 
-let total = 0, solved = 0; const failed = [];
+let total = 0, solved = 0, longer = 0; const failed = [];
 for (const raw of readFileSync(file, 'utf8').split('\n')) {
   const line = raw.trim(); if (!line || line.startsWith('#')) continue;
   const parts = line.split(';').map((x) => x.trim()).filter(Boolean);
@@ -58,7 +58,7 @@ for (const raw of readFileSync(file, 'utf8').split('\n')) {
     r = fresh().search(nodes ? { depth: 64, nodes, fixedTime: true } : { depth: fixedDepth, fixedTime: true });
     ok = matches(r);
   }
-  total++; if (ok) solved++; else failed.push({ id, fen, got: r.san, bm, am, depth: r.depth, score: r.score });
+  total++; if (ok) solved++; else { if (isMate && Math.abs(r.score) > 90000) longer++; failed.push({ id, fen, got: r.san, bm, am, depth: r.depth, score: r.score }); }
   if (verbose) console.log(`${ok ? 'ok  ' : 'FAIL'} ${id.padEnd(10)} got ${String(r.san).padEnd(8)} bm ${bm.join('/')} depth ${r.depth} nodes ${r.nodes} score ${Math.round(r.score)}`);
 }
 const frac = total ? solved / total : 0;
@@ -67,5 +67,6 @@ if (solveMode && solveDepths.length) {
   const sorted = [...solveDepths].sort((a, b) => a - b); const med = sorted[Math.floor(sorted.length / 2)];
   console.log(`  solve depth: median ${med}, mean ${(solveDepths.reduce((a, b) => a + b, 0) / solveDepths.length).toFixed(2)}, max ${sorted[sorted.length - 1]}; nodes of the solving search: total ${solveNodes.reduce((a, b) => a + b, 0)}`);
 }
+if (longer) console.log(`  of the misses, ${longer} reported a (longer) forced mate with a different move: the engine stops at the first mate score, not the shortest`);
 for (const f of failed.slice(0, 20)) console.log(`  FAIL ${f.id} got ${f.got} expected ${f.bm.join('/')}${f.am.length ? ' avoid ' + f.am.join('/') : ''} (d${f.depth}, ${Math.round(f.score)}) ${f.fen}`);
 process.exit(frac + 1e-9 >= minFrac ? 0 : 1);

@@ -449,3 +449,6 @@ wired into the shipped move choice or the released HTML.
 - Multi-PV analysis UI, opening explorer, engine-vs-engine match UI.
 - Moving search back to the main thread: Web Worker search has shipped since v3.0.8
   (ADR 0021); W08 stress coverage is the remaining item, not the migration itself.
+
+### Phase 0 result (2026-12-18)
+`bench/fens/mates.epd` (120 python-chess-proved positions, mate in 1/2/3, 40 each) — `node bench/epd_check.mjs bench/fens/mates.epd --max-depth 12`: **117/120** solved (solve depth median 1, mean 1.88, max 8). Misses: two are a *longer* forced mate (engine stops at the first mate score, not the shortest); one (`mate3-4`, unique mating move Rd6, verified) is **not found by depth 12** with default pruning, while with all pruning off it is found at depth 4 — null-move/futility hides a proved quiet mate. Candidate item for Phase 1 (mate-score guards on pruning), measured with `--solve`.
