@@ -512,7 +512,7 @@ async function runUci() {
     if (t === 'uci') {
       send(`id name SUBIT-CHESS ${VERSION}`);
       send('id author SUBIT');
-      send('option name Hash type spin default 64 min 1 max 1024');
+      send('option name Hash type spin default 6 min 1 max 256');
       send('option name OwnBook type check default false');
       send('option name TT.MaxAge type spin default 0 min 0 max 10');
       send('option name Threads type spin default 1 min 1 max 64');
@@ -586,7 +586,12 @@ async function runUci() {
           if (engine.pool) { engine.pool.close(); engine.pool = null; engine.reset(); }
           if (n > 1) import('./smp.mjs').then((m) => m.createPool(engine, n - 1));
         }
-        else if (name === 'hash') { const mb = Number(value); if (Number.isFinite(mb) && mb>=1) { /* ignore for now, TT fixed */ } }
+        else if (name === 'hash') { const mb = Number(value); if (Number.isFinite(mb) && mb >= 1) {
+          // ~22 bytes per entry: 6 MB = 2^18 entries (the built-in default)
+          const bits = Math.max(10, Math.min(23, Math.floor(Math.log2(Math.min(256, mb) * 1048576 / 22))));
+          if (engine.pool) send('info string Hash ignored while Threads > 1 (shared table is fixed)');
+          else if (bits !== engine.opts.ttBits) { engine.opts.ttBits = bits; engine.reset(); }
+        } }
       }
       return;
     }
@@ -653,6 +658,7 @@ async function runUci() {
         if (bm) { send(`info string book ${bm.uci} weight ${bm.weight}`); send(`bestmove ${bm.uci}`); return; }
       }
       searching = true;
+      engine.searcher.stopFlag = stopFlag;      // reset() builds a new searcher, so arm it here, not once at start-up
       engine.searcher.stopId = stopsSeen + 1;   // a stop already read beyond the ones handled ends this search at once
       try {
         const r = engine.search(opts);

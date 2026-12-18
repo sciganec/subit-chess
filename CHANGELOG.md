@@ -17,6 +17,7 @@ Statuses:
 
 ### UCI: working `stop` (work/uci-stop)
 - `src/engine/index.mjs uci` now reads stdin on a worker thread (`uci_stdin.mjs`); `stop` sets a shared flag the running search checks (`checkStop`), so `go infinite` runs until `stop` (was: bounded to 10 s, `stop` ignored) and any search can be interrupted, returning the best move so far. `quit` does not truncate a running search (piped scripts keep working). Search code untouched (node parity unaffected); no default changes.
+- `Hash` option now works (MB → 2^bits entries, 10..23 bits, ~22 B/entry); default advertised as 6 MB = the previous fixed 2^18 table, so default searches are node-identical. Ignored with a message while Threads > 1. The stop flag is re-armed on every `go` (a new searcher is built by `ucinewgame`).
 - Known: a `stop` that is already queued when `go` starts ends the search before depth 1 completes (move is legal, score is a placeholder). Not verified on Windows (reader uses async stdin I/O, no platform-specific calls).
 - Tests: +3 checks in `engine.uci_robust.mjs` (stop interrupts infinite; immediate stop; quit does not truncate).
 

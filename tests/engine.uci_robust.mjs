@@ -37,6 +37,16 @@ const run = (lines) => new Promise((resolve) => {
   const r3 = await run(['position startpos', 'go depth 6', 'quit']);
   check('quit after go depth 6 does not truncate the search', /info depth 6 /.test(r3.out), r3.out.slice(-200));
 }
+{
+  const nodesOf = (o) => Number((o.match(/info depth 5 .*?nodes (\d+)/) || [])[1]);
+  const dflt = await run(['position startpos', 'go depth 5', 'quit']);
+  const six = await run(['setoption name Hash value 6', 'position startpos', 'go depth 5', 'quit']);
+  const big = await run(['setoption name Hash value 64', 'position startpos', 'go depth 5', 'quit']);
+  const bad = await run(['setoption name Hash value abc', 'setoption name Hash value -5', 'position startpos', 'go depth 3', 'quit']);
+  check('Hash 6 MB equals the built-in default (identical nodes)', nodesOf(dflt.out) > 0 && nodesOf(dflt.out) === nodesOf(six.out), `${nodesOf(dflt.out)} vs ${nodesOf(six.out)}`);
+  check('Hash 64 MB is accepted and searches', nodesOf(big.out) > 0 && /bestmove/.test(big.out), big.out || '');
+  check('bad Hash values are ignored', /bestmove/.test(bad.out) && bad.code === 0, bad.out);
+}
 const bestmoves = (o) => o.match(/bestmove \S+/g) || [];
 const legalFirst = new Set(['a2a3', 'a2a4', 'b2b3', 'b2b4', 'c2c3', 'c2c4', 'd2d3', 'd2d4', 'e2e3', 'e2e4', 'f2f3', 'f2f4', 'g2g3', 'g2g4', 'h2h3', 'h2h4', 'b1a3', 'b1c3', 'g1f3', 'g1h3']);
 
