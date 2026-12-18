@@ -452,3 +452,5 @@ wired into the shipped move choice or the released HTML.
 
 ### Phase 0 result (2026-12-18)
 `bench/fens/mates.epd` (120 python-chess-proved positions, mate in 1/2/3, 40 each) — `node bench/epd_check.mjs bench/fens/mates.epd --max-depth 12`: **117/120** solved (solve depth median 1, mean 1.88, max 8). Misses: two are a *longer* forced mate (engine stops at the first mate score, not the shortest); one (`mate3-4`, unique mating move Rd6, verified) is **not found by depth 12** with default pruning, while with all pruning off it is found at depth 4 — null-move/futility hides a proved quiet mate. Candidate item for Phase 1 (mate-score guards on pruning), measured with `--solve`.
+
+Phase 0 follow-up — which pruning hides the miss (mates.epd, depth ≤10, solved/120): base 117, null move R=2 117, null `minDepth` 4 **119**, null move off **120** (but +100 % solving nodes: 616k vs 308k). One suite of 120 positions is a screen, not strength evidence: a default change needs an SPRT (`--a nmpd4 --b base`, configs `nmp2`/`nmpd4`/`nmpoff` exist in `bench/match.mjs`). Defaults unchanged.
