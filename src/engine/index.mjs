@@ -491,9 +491,16 @@ function parseFenList(text) {
 }
 
 async function runUci() {
-  const rl = await import('node:readline');
-  const iface = rl.createInterface({ input: process.stdin, crlfDelay: Infinity });
+  const { Worker } = await import('node:worker_threads');
+  // stdin is read on a worker thread so that `stop`/`quit` can interrupt a running (synchronous) search
+  const stopFlag = new Int32Array(new SharedArrayBuffer(4));
+  let stopsSeen = 0;   // stop/quit commands the main thread has already handled
+  // (no import.meta here: this file is concatenated into the browser bundle, where it is a classic script)
+  const { pathToFileURL } = await import('node:url');
+  const nodePath = await import('node:path');
+  const reader = new Worker(pathToFileURL(nodePath.join(nodePath.dirname(nodePath.resolve(process.argv[1])), 'uci_stdin.mjs')), { workerData: { stopBuffer: stopFlag.buffer } });
   const engine = new Engine();
+  engine.searcher.stopFlag = stopFlag;
   engine.setFEN(Position.start().fen());   // `go` before any `position` searches the start position instead of an empty board
   let searching = false;
   let ownBook = false;   // opt-in: consult the built-in opening book before searching
@@ -536,8 +543,8 @@ async function runUci() {
     }
     if (t === 'isready') { send('readyok'); return; }
     if (t === 'ucinewgame') { engine.reset(); return; }
-    if (t === 'quit') { try { iface.close(); } catch {} process.exit(0); }
-    if (t === 'stop') { engine.searcher.stop = true; return; }
+    if (t === 'quit') process.exit(0);
+    if (t === 'stop') { stopsSeen++; return; }
     if (t.startsWith('setoption')) {
       const nameM = t.match(/\bname\s+(.+?)\s+value\s+(.*)$/i) || t.match(/\bname\s+(.+)$/i);
       if (nameM) {
@@ -626,9 +633,9 @@ async function runUci() {
       if (!Number.isFinite(opts.timeMs) || opts.timeMs < 1) delete opts.timeMs;
       if (!Number.isFinite(opts.nodes) || opts.nodes < 1) delete opts.nodes;
       if (opts.infinite) {
-        // the search is synchronous, so a later `stop` cannot interrupt it: `infinite` gets a bounded budget
+        // `go infinite`: search to the depth cap; a `stop` (read on the stdin thread) ends it with the best move so far
         delete opts.infinite;
-        if (!opts.depth && !opts.timeMs && !opts.nodes) { opts.timeMs = 10000; opts.fixedTime = true; send('info string infinite is bounded to 10 s (stop cannot interrupt a running search)'); }
+        if (!opts.depth && !opts.timeMs && !opts.nodes) { opts.depth = 64; opts.fixedTime = true; }
       }
       if (!opts.depth && !opts.timeMs && !opts.nodes) {
         const turn = engine.pos.turn; // WHITE=0, BLACK=1
@@ -646,6 +653,7 @@ async function runUci() {
         if (bm) { send(`info string book ${bm.uci} weight ${bm.weight}`); send(`bestmove ${bm.uci}`); return; }
       }
       searching = true;
+      engine.searcher.stopId = stopsSeen + 1;   // a stop already read beyond the ones handled ends this search at once
       try {
         const r = engine.search(opts);
         const best = (r.move && r.uci && r.uci !== 'a8a8') ? r.uci : '0000';
@@ -662,7 +670,10 @@ async function runUci() {
     }
   };
 
-  for await (const line of iface) handle(line);
+  await new Promise((resolve) => {
+    reader.on('message', (line) => { if (line === null) resolve(); else handle(line); });
+  });
+  process.exit(0);
 }
 
 export function main(argv = process.argv.slice(2)) {

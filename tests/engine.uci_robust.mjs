@@ -20,6 +20,23 @@ const run = (lines) => new Promise((resolve) => {
   p.stdin.write(lines.join('\n') + '\n');
 });
 
+// `stop` interrupts a running search (stdin is read on a worker thread)
+{
+  const t0 = Date.now();
+  const r = await new Promise((resolve) => {
+    const p = spawn(process.execPath, [ENGINE, 'uci']); let out = '', tStop = 0, tBest = 0;
+    p.stdout.on('data', (d) => { out += d; if (!tBest && /bestmove/.test(out)) { tBest = Date.now(); p.stdin.write('quit\n'); } });
+    const to = setTimeout(() => { p.kill('SIGKILL'); resolve({ out, tStop, tBest: 0 }); }, 15000);
+    p.on('exit', () => { clearTimeout(to); resolve({ out, tStop, tBest }); });
+    p.stdin.write('position startpos\ngo infinite\n');
+    setTimeout(() => { tStop = Date.now(); p.stdin.write('stop\n'); }, 1500);
+  });
+  check('go infinite + stop: bestmove arrives soon after stop', r.tBest > 0 && r.tBest - r.tStop < 3000 && r.tBest >= r.tStop && /bestmove [a-h][1-8][a-h][1-8]/.test(r.out), JSON.stringify({ d: r.tBest - r.tStop, out: r.out.slice(-200) }));
+  const r2 = await run(['position startpos', 'go infinite', 'stop', 'isready', 'quit']);
+  check('stop sent immediately after go infinite still ends it', /bestmove [a-h][1-8][a-h][1-8]/.test(r2.out) && /readyok/.test(r2.out) && r2.code === 0, r2.out);
+  const r3 = await run(['position startpos', 'go depth 6', 'quit']);
+  check('quit after go depth 6 does not truncate the search', /info depth 6 /.test(r3.out), r3.out.slice(-200));
+}
 const bestmoves = (o) => o.match(/bestmove \S+/g) || [];
 const legalFirst = new Set(['a2a3', 'a2a4', 'b2b3', 'b2b4', 'c2c3', 'c2c4', 'd2d3', 'd2d4', 'e2e3', 'e2e4', 'f2f3', 'f2f4', 'g2g3', 'g2g4', 'h2h3', 'h2h4', 'b1a3', 'b1c3', 'g1f3', 'g1h3']);
 
