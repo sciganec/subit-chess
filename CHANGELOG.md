@@ -21,6 +21,9 @@ Statuses:
 ### Phase 1 — `improving` (default-off hook, first-guess parameters): negative at fixed nodes
 - 300 games (two independent seeds 41/42, 150 each, 25,000 nodes/move, `--variety`, paired colours) `improving` vs `base`: **79W 73D 148L, score 38.5 %, ≈ −81 Elo, 95 % CI [−117, −47]**. Seeds disagree (46.3 % vs 30.7 %), so the interval is probably understated. Despite −31 % nodes on the mate suite, the hook as configured loses strength; it stays **off**. Not an SPRT verdict (fixed games), but the whole interval is below 0, so it is not a candidate for the Elo ≥ +15 test as it stands; a re-tune (margin changes) would be a new hook. Fixed nodes do not credit the extra static evals' time cost, so a timed run would not look better.
 
+### Phase 4 — «🔍 Чому?» panel (work/phase4-ui)
+- New button in the web app opens a modal with the decision record from `explain.mjs` (depth 4, 3 alternatives): move, value (or "forced mate"), evidence claims with their status (EXACT / ESTIMATED / HEURISTIC / UNKNOWN), why each alternative was rejected, what is unresolved, and the not-calibrated confidence note. Rendered with `textContent` only; it does not touch the game or the playing engine's settings. No search/eval code changed, so no Elo claim. +4 DOM tests (`tests/app.dom.mjs`). Field-pressure panel (`field.mjs`) not done: it needs a per-square visual design decision.
+
 ### Small items (fix/small-items)
 - Web app: saved settings are copied key-by-key for known keys only (was `Object.assign(state.settings, JSON.parse(localStorage…))`, which let a `__proto__`/foreign key from storage reach the settings object).
 - CI: `npm ci` instead of `npm install` (lockfile is authoritative; `npm ci --dry-run` clean).
