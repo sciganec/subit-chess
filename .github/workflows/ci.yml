@@ -36,7 +36,7 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       - name: Resolve engine artifact from package version
         run: |
@@ -90,7 +90,7 @@ jobs:
           node-version: '20'
           cache: 'npm'
 
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
 
       - name: Run engine suite
         run: npm run test:engine
@@ -110,7 +110,7 @@ jobs:
           node-version: '20'
           cache: 'npm'
 
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
 
       - name: Run UI test
         run: npm run test:app
@@ -130,7 +130,7 @@ jobs:
           node-version: '20'
           cache: 'npm'
 
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
 
       - name: Play 4 games
         run: |
@@ -188,7 +188,7 @@ jobs:
           node-version: '20'
           cache: 'npm'
 
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
 
       - name: Resolve engine artifact from package version
         run: |

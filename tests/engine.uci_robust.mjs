@@ -34,6 +34,7 @@ const run = (lines) => new Promise((resolve) => {
   check('go infinite + stop: bestmove arrives soon after stop', r.tBest > 0 && r.tBest - r.tStop < 3000 && r.tBest >= r.tStop && /bestmove [a-h][1-8][a-h][1-8]/.test(r.out), JSON.stringify({ d: r.tBest - r.tStop, out: r.out.slice(-200) }));
   const r2 = await run(['position startpos', 'go infinite', 'stop', 'isready', 'quit']);
   check('stop sent immediately after go infinite still ends it', /bestmove [a-h][1-8][a-h][1-8]/.test(r2.out) && /readyok/.test(r2.out) && r2.code === 0, r2.out);
+  check('immediate stop still reports a real score (depth 1, not a placeholder)', /info depth 1 score cp -?\d{1,4} /.test(r2.out) && !/-1000000/.test(r2.out), r2.out);
   const r3 = await run(['position startpos', 'go depth 6', 'quit']);
   check('quit after go depth 6 does not truncate the search', /info depth 6 /.test(r3.out), r3.out.slice(-200));
 }

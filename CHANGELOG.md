@@ -15,6 +15,11 @@ Statuses:
 
 ## [Unreleased] — after v3.0.19 (merged from `work/3.0.18-nn`; nothing here changes a default)
 
+### Small items (fix/small-items)
+- Web app: saved settings are copied key-by-key for known keys only (was `Object.assign(state.settings, JSON.parse(localStorage…))`, which let a `__proto__`/foreign key from storage reach the settings object).
+- CI: `npm ci` instead of `npm install` (lockfile is authoritative; `npm ci --dry-run` clean).
+- UCI: a `stop` already pending when `go` starts now yields a one-ply search with a real move and score (was a placeholder score of −1,000,000); +1 test.
+
 ### Repetition identity: en passant hashed only when capturable (fix/ep-zobrist)
 - Zobrist/repetition keys used to include the ep square after *every* double pawn push, so a position reached with and without an unanswerable double push was not recognised as a repeat (FIDE 9.2.2 treats them as the same position). Now `ep` is part of the key only when a pawn of the side to move can pseudo-legally capture it (`Position.epHashable`; a pinned capturer still counts — exact legality would cost a make/unmake per push). Same condition in full recompute, `makeMove` and `makeNullMove`.
 - Verified: incremental == recomputed hash on ~280k fuzzed positions with every legal move made/unmade (0 errors); repetition count vs python-chess FIDE identity on the same positions: **0 mismatches** (was 1 in 55,692).

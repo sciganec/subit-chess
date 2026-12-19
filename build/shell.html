@@ -1417,7 +1417,7 @@ function saveSettings() {
 function loadSettings() {
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null'); } catch (e) { /* ignore */ }
-  if (saved && typeof saved === 'object') Object.assign(state.settings, saved);
+  if (saved && typeof saved === 'object') for (const k of Object.keys(state.settings)) if (Object.prototype.hasOwnProperty.call(saved, k)) state.settings[k] = saved[k];   // known keys only: no __proto__ / foreign keys from storage
   // reflect the stored settings in the controls
   $('coords-select').value = state.settings.coords;
   $('legal-select').value = state.settings.legal;

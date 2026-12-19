@@ -658,7 +658,9 @@ async function runUci() {
         if (bm) { send(`info string book ${bm.uci} weight ${bm.weight}`); send(`bestmove ${bm.uci}`); return; }
       }
       searching = true;
-      engine.searcher.stopFlag = stopFlag;      // reset() builds a new searcher, so arm it here, not once at start-up
+      if (Atomics.load(stopFlag, 0) > stopsSeen) { opts.depth = 1; delete opts.timeMs; delete opts.nodes; }   // a stop is already pending: a one-ply search still gives a real move and score
+      engine.searcher.stopFlag = Atomics.load(stopFlag, 0) > stopsSeen ? null : stopFlag;
+      // (reset() builds a new searcher, so the flag is armed here, not once at start-up)
       engine.searcher.stopId = stopsSeen + 1;   // a stop already read beyond the ones handled ends this search at once
       try {
         const r = engine.search(opts);
