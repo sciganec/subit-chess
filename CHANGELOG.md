@@ -15,6 +15,9 @@ Statuses:
 
 ## [Unreleased] — after v3.0.19 (merged from `work/3.0.18-nn`; nothing here changes a default)
 
+### Phase 1 — `improving` (default-off hook, first-guess parameters): negative at fixed nodes
+- 300 games (two independent seeds 41/42, 150 each, 25,000 nodes/move, `--variety`, paired colours) `improving` vs `base`: **79W 73D 148L, score 38.5 %, ≈ −81 Elo, 95 % CI [−117, −47]**. Seeds disagree (46.3 % vs 30.7 %), so the interval is probably understated. Despite −31 % nodes on the mate suite, the hook as configured loses strength; it stays **off**. Not an SPRT verdict (fixed games), but the whole interval is below 0, so it is not a candidate for the Elo ≥ +15 test as it stands; a re-tune (margin changes) would be a new hook. Fixed nodes do not credit the extra static evals' time cost, so a timed run would not look better.
+
 ### Small items (fix/small-items)
 - Web app: saved settings are copied key-by-key for known keys only (was `Object.assign(state.settings, JSON.parse(localStorage…))`, which let a `__proto__`/foreign key from storage reach the settings object).
 - CI: `npm ci` instead of `npm install` (lockfile is authoritative; `npm ci --dry-run` clean).
