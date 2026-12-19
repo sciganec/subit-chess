@@ -15,6 +15,9 @@ Statuses:
 
 ## [Unreleased] — after v3.0.19 (merged from `work/3.0.18-nn`; nothing here changes a default)
 
+### Phase 5 closed: NNUE not pursued (decision 2026-12-19)
+- Measured cost of independent training data with `bench/nn/gen_indep.mjs`: ≈ 36 positions/min/process (≈ 70/min on 2 cores) → 2 M positions ≈ 475 h, 5 M ≈ 1,200 h. Together with the earlier negative results (303 k correlated positions: net MSE 0.0375 vs handcrafted 0.0293), NNUE is dropped from v4.0; the handcrafted eval stays. Tooling kept for a future many-core run.
+
 ### Phase 5 (NNUE) dropped; independent-data generator added
 - `bench/nn/gen_indep.mjs` (2 random quiet positions per game, depth-8 labels) measured ≈ 36 positions/min/process: 2 M independent positions ≈ 475 h of 2-core time. Decision: no NNUE in v4.0, handcrafted eval stays. Tooling and the earlier negative results are kept as the record. Nothing here changes a default.
 
