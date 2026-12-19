@@ -93,6 +93,7 @@ user-select:none;-webkit-user-select:none;touch-action:none}
 display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);
 background-color:#739552;isolation:isolate}
 .arrow-layer{position:absolute;inset:0;pointer-events:none;z-index:6}
+.fd-tint{position:absolute;inset:0;pointer-events:none;z-index:0}
 .sq{position:relative;display:flex;align-items:center;justify-content:center;
 cursor:pointer;overflow:hidden}
 .sq.light{background-color:var(--light-sq,#ebecd0)}
@@ -471,6 +472,8 @@ outline:2px solid var(--accent);outline-offset:2px}
       <select id="legal-select"><option value="on" selected>Так</option><option value="off">Ні</option></select></div>
     <div class="setting-row"><label>Стрілка останнього ходу</label>
       <select id="arrow-select"><option value="on" selected>Так</option><option value="off">Ні</option></select></div>
+    <div class="setting-row"><label>Поле контролю (синій — білі, червоний — чорні)</label>
+      <select id="field-select"><option value="off" selected>Ні</option><option value="on">Так</option></select></div>
     <div class="setting-row"><label>Рівень гри</label>
       <select id="level-select">
         <option value="1">1 — Початківець</option>
@@ -8921,7 +8924,7 @@ const state = {
   baseFen: START_FEN,    // FEN the current game started from (custom or standard)
   resigned: false,       // player (white) resigned: the result is 0-1 whatever the turn
   started: false,        // the clock starts with the first move of the game
-  settings: { coords: 'on', legal: 'on', arrows: 'on', level: 3, theme: 'classic', evalmode: 'fast' }
+  settings: { coords: 'on', legal: 'on', arrows: 'on', field: 'off', level: 3, theme: 'classic', evalmode: 'fast' }
 };
 
 const THEMES = {
@@ -8986,6 +8989,11 @@ function renderBoard() {
   const showCoords = state.settings.coords === 'on';
   const showLegal = state.settings.legal === 'on';
   boardEl.innerHTML = '';
+  // Field Dynamics overlay (field.mjs): net geometric control per square, display only (never read by the search)
+  let fdControl = null;
+  if (state.settings.field === 'on') {
+    try { fdControl = buildFieldDynamics(pos).channels.net.control; } catch (err) { console.warn('[SUBIT] field overlay failed', err); }
+  }
 
   for (let row = 0; row < 8; row++) {
     for (let col = 0; col < 8; col++) {
@@ -8997,6 +9005,16 @@ function renderBoard() {
       el.className = 'sq ' + ((row + col) % 2 === 0 ? 'light' : 'dark');
       el.dataset.sq = String(sq);
       el.setAttribute('role', 'gridcell');
+      if (fdControl) {
+        const c = fdControl[sqToIdx(sq)];
+        if (c) {
+          const tint = document.createElement('span');
+          tint.className = 'fd-tint';
+          tint.style.background = (c > 0 ? 'rgba(40,110,255,' : 'rgba(255,60,40,') + Math.min(0.5, Math.abs(c) * 0.12).toFixed(3) + ')';
+          tint.title = 'контроль ' + (c > 0 ? '+' : '') + c;
+          el.appendChild(tint);
+        }
+      }
       el.setAttribute('aria-label', squareName(sq) + (piece ? ' ' + pieceTypeChar(piece) : ''));
       // roving tabindex: one square is in the tab order, arrows move the cursor,
       // so the whole board is reachable without a mouse
@@ -9721,6 +9739,7 @@ function loadSettings() {
   $('coords-select').value = state.settings.coords;
   $('legal-select').value = state.settings.legal;
   $('arrow-select').value = state.settings.arrows;
+  $('field-select').value = state.settings.field;
   $('theme-select').value = state.settings.theme;
   $('level-select').value = String(state.settings.level);
   $('evalmode-select').value = state.settings.evalmode;
@@ -9844,6 +9863,9 @@ function bindEvents() {
   });
   $('legal-select').addEventListener('change', (e) => {
     state.settings.legal = e.target.value; renderBoard(); saveSettings();
+  });
+  $('field-select').addEventListener('change', (e) => {
+    state.settings.field = e.target.value === 'on' ? 'on' : 'off'; renderBoard(); saveSettings();
   });
   $('arrow-select').addEventListener('change', (e) => {
     state.settings.arrows = e.target.value; renderBoard(); saveSettings();

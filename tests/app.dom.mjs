@@ -241,6 +241,17 @@ check('explain panel lists evidence, alternatives and unresolved items', eb.quer
 check('explain panel does not change the game', S.fen === fenBefore && S.history.length === histBefore);
 check('explain panel injects no markup (textContent only)', eb.querySelectorAll('script,img,a').length === 0);
 
+/* field-control overlay: off by default, display only */
+loadFen('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
+check('field overlay is off by default', doc.querySelectorAll('.fd-tint').length === 0);
+const fsel = doc.getElementById('field-select'); fsel.value = 'on';
+fsel.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+const tints = doc.querySelectorAll('.fd-tint');
+check('field overlay tints squares when enabled (blue for White, red for Black)', tints.length > 8 && [...tints].some((t) => /40, ?110, ?255/.test(t.style.background)) && [...tints].some((t) => /255, ?60, ?40/.test(t.style.background)), String(tints.length));
+check('field overlay does not change the position', S.fen.startsWith('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w'));
+fsel.value = 'off'; fsel.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+check('field overlay can be switched off again', doc.querySelectorAll('.fd-tint').length === 0);
+
 check('no runtime errors were reported', errors.length === 0, errors.join('; '));
 
 dom.window.close();

@@ -15,6 +15,9 @@ Statuses:
 
 ## [Unreleased] — after v3.0.19 (merged from `work/3.0.18-nn`; nothing here changes a default)
 
+### Phase 4 — field-control overlay (work/field-overlay)
+- Settings → «Поле контролю»: tints each square by the net geometric control from `field.mjs` (blue = White, red = Black, hover shows the value). Off by default, recomputed per render, display only; the search never reads it, so no Elo claim. +4 DOM tests. The panel with numeric field summaries is not built.
+
 ### Phase 1 — `historyGravity`: null at 300 games
 - Seeds 41/42, 150 games each, 25,000 nodes/move: 60W 30D 60L and 61W 18D 71L; pooled **121W 48D 131L, score 48.3 %, ≈ −12 Elo, 95 % CI ≈ [−47, +25]**. Indistinguishable from 0; this power cannot show +15 either way. Stays **off**; remains in the SPRT queue (`sh bench/sprt_queue.sh gravity`) for a proper verdict.
 
