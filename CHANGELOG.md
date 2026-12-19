@@ -15,6 +15,9 @@ Statuses:
 
 ## [Unreleased] — after v3.0.19 (merged from `work/3.0.18-nn`; nothing here changes a default)
 
+### Phase 5 (NNUE) dropped; independent-data generator added
+- `bench/nn/gen_indep.mjs` (2 random quiet positions per game, depth-8 labels) measured ≈ 36 positions/min/process: 2 M independent positions ≈ 475 h of 2-core time. Decision: no NNUE in v4.0, handcrafted eval stays. Tooling and the earlier negative results are kept as the record. Nothing here changes a default.
+
 ### Phase 4 — field-control overlay (work/field-overlay)
 - Settings → «Поле контролю»: tints each square by the net geometric control from `field.mjs` (blue = White, red = Black, hover shows the value). Off by default, recomputed per render, display only; the search never reads it, so no Elo claim. +4 DOM tests. The panel with numeric field summaries is not built.
 
