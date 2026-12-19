@@ -15,6 +15,9 @@ Statuses:
 
 ## [Unreleased] — after v3.0.19 (merged from `work/3.0.18-nn`; nothing here changes a default)
 
+### Phase 1 — `nmpd4` (null move only from depth 4): negative at 300 games
+- Seeds 41/42, 150 games each, 25,000 nodes/move: 53W 28D 69L and 43W 45D 62L; pooled **96W 73D 131L, score 44.2 %, ≈ −41 Elo, 95 % CI ≈ [−76, −7]**. Although it solves 119/120 of the mate suite (vs 117 for base), it is weaker in play: the null-move pruning that hides a few quiet mates buys more strength than it costs. Stays **off**; dropped from the SPRT queue. (Earlier runs of this config were lost when the session ended; this is a complete re-run.)
+
 ### Phase 5 closed: NNUE not pursued (decision 2026-12-19)
 - Measured cost of independent training data with `bench/nn/gen_indep.mjs`: ≈ 36 positions/min/process (≈ 70/min on 2 cores) → 2 M positions ≈ 475 h, 5 M ≈ 1,200 h. Together with the earlier negative results (303 k correlated positions: net MSE 0.0375 vs handcrafted 0.0293), NNUE is dropped from v4.0; the handcrafted eval stays. Tooling kept for a future many-core run.
 
