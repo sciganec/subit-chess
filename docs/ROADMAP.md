@@ -14,7 +14,31 @@ teacher pipeline and the diffusion generator were removed in v3 — see
 
 ---
 
-## Plan v3.0.19 → v3.1 → v4.0 (2026-12-18)
+## Plan v3.1 (2026-12-19) — what the evidence says to do next
+
+**Where we are (main @ 393d556).** Strength ≈ 2250–2500 vs Stockfish `UCI_Elo` at 100–300 ms (indicative, `docs/ANCHOR_2026-12-18.md`). Correctness is fuzz-verified against python-chess (movegen, hashing, FIDE repetition, dead positions). Every default-off search/eval hook measured so far with first-guess parameters is **not better**: `improving` −81 Elo [−117, −47], `nmpd4` −41 [−76, −7], `historyGravity` −12 [−47, +25] (null); the others are untested. Throughput: TT-move-first already present, bitboards fail the Amdahl gate. NNUE dropped (data cost ≈ 475 h per 2 M independent positions). Conclusion: **more hooks with guessed constants will not help; the bottleneck is test throughput and parameter tuning, not ideas.**
+
+### R0 — keep what works from regressing (cheap, in-session)
+Mate-suite guard in `test:engine` (≥ 95 % of `bench/fens/mates.epd` solved by depth 10; baseline 97.5 %), plus the existing gauntlet/fuzz. Exit: guard in CI.
+
+### R1 — test throughput: parallel matches
+`bench/match.mjs --workers N`: split paired openings across child processes, merge W/D/L in a fixed order so the result is identical to a sequential run with the same seed. Without this every Elo question costs ≈ 10 h on 2 cores; on an 8–16 core desktop it becomes ≈ 1–2 h. Exit: `--workers 2` reproduces the sequential W/D/L exactly on a 12-game smoke run.
+
+### R2 — a tuner, not more hooks
+`bench/spsa.mjs`: SPSA over a named parameter vector (e.g. `historyGravity` scale, RFP/futility margins, `kingDanger` scale, `hangingPiece`, `pawnThreat`, LMR constants), fixed-node paired matches via R1, log every iteration, final candidate confirmed by a separate ≥ 1,000-game match against base before any default changes. Exit: smoke run on 2 parameters works and logs; real runs are the owner's (hours-to-days on many cores).
+
+### R3 — tuning campaign (owner's machine)
+Run R2 per hook family in the order gravity/capthist → eval terms (kingdanger, hanging, pawnthreat) → selectivity margins (RFP, futility, LMP, probcut). Adopt a hook only after SPSA + confirmation SPRT H1 and a gauntlet 12/12. Kill: no gain after the tuned run → remove the hook and record it.
+
+### R4 — release
+When R3 produces a result or the owner asks: cut v3.0.20 / v3.1.0 (bundle, manifest, CHANGELOG move from [Unreleased], tag — **only on the owner's explicit instruction**). Unmerged historic branches (`feat/subit-qi-v0.1.1`, `v3.0-alpha`, `work/subit-cpu-core-v0.1`) need an archive-or-delete decision from the owner.
+
+### Closed / demoted (with evidence)
+Bitboards (Amdahl 1.15×), TT-first (done), NNUE (dropped), Belnap/Ω root budget (−47 Elo, n.s.; four budget variants null), KPK at root/leaf (not proven useful), `improving` as configured (−81), `nmpd4` (−41), UCI stop/Hash (done), FIDE repetition (done), UI «Чому?» panel and field overlay (done, no Elo claim).
+
+---
+
+## Superseded: plan of 2026-12-18 (kept for the record)
 
 Evidence base: `main` @ v3.0.19 plus `docs/AUDIT_2026-12-17.md` (profile, differential fuzzing, UCI faults) and the `[Unreleased]` measurements in `CHANGELOG.md`
 (budget stop-rule sweep, KPK, NN eval, hexagram check: all null or negative). Every phase has a gate and a kill criterion; claims need an interval, not a point.
