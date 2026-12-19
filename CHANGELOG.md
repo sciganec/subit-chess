@@ -15,6 +15,10 @@ Statuses:
 
 ## [Unreleased] — after v3.0.19 (merged from `work/3.0.18-nn`; nothing here changes a default)
 
+### 2026-12-20 — UCI hang fix + repo hygiene (no engine-default change)
+- Fixed UCI CLI hang on quit/EOF: stdin worker now self-closes on quit/EOF; parent UCI loop exits cleanly (fallback terminate on EOF). `tests/engine.uci_robust.mjs` passes (22/22). Rebuilt bundles.
+- Repo hygiene: stale remote branches removed; `docs/ROADMAP.md` refreshed with current state/next actions. No search/eval defaults changed, no Elo claim.
+
 ### R2 — SPSA tuner (`bench/spsa.mjs`)
 - Fishtest-style SPSA over named parameters using fixed-node paired matches (`--workers` for many cores); trajectory logged and resumable; per-iteration RNG so a resumed run equals a straight one. Inline configs in `match.mjs` (`cfgA`/`cfgB`). `tests/bench.spsa.mjs` checks the plumbing only — **no tuning run has been made**; a tuned vector is a candidate until a ≥ 1,000-game confirmation match. Example: `node bench/spsa.mjs --base gravity --set eval.kingDanger.enabled=true --param eval.kingDanger.scale:0.5:0.3:0:2 --iters 200 --games 64 --nodes 25000 --workers 8 --out results/spsa_kd.json`.
 
