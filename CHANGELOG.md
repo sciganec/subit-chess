@@ -15,6 +15,11 @@ Statuses:
 
 ## [Unreleased] — after v3.0.19 (merged from `work/3.0.18-nn`; nothing here changes a default)
 
+### Repetition identity: en passant hashed only when capturable (fix/ep-zobrist)
+- Zobrist/repetition keys used to include the ep square after *every* double pawn push, so a position reached with and without an unanswerable double push was not recognised as a repeat (FIDE 9.2.2 treats them as the same position). Now `ep` is part of the key only when a pawn of the side to move can pseudo-legally capture it (`Position.epHashable`; a pinned capturer still counts — exact legality would cost a make/unmake per push). Same condition in full recompute, `makeMove` and `makeNullMove`.
+- Verified: incremental == recomputed hash on ~280k fuzzed positions with every legal move made/unmade (0 errors); repetition count vs python-chess FIDE identity on the same positions: **0 mismatches** (was 1 in 55,692).
+- **Search re-baseline** (depth-7 8-position parity set): moves and scores unchanged, nodes 768,446 → 765,149 (−0.4 %, TT transposition merges). Tests: +3 in `engine.audit.mjs`; `core.zobrist.mjs` collision check normalises an uncapturable ep square. `test:engine` 849 ok / 0 fail.
+
 ### UCI: working `stop` (work/uci-stop)
 - `src/engine/index.mjs uci` now reads stdin on a worker thread (`uci_stdin.mjs`); `stop` sets a shared flag the running search checks (`checkStop`), so `go infinite` runs until `stop` (was: bounded to 10 s, `stop` ignored) and any search can be interrupted, returning the best move so far. `quit` does not truncate a running search (piped scripts keep working). Search code untouched (node parity unaffected); no default changes.
 - `Hash` option now works (MB → 2^bits entries, 10..23 bits, ~22 B/entry); default advertised as 6 MB = the previous fixed 2^18 table, so default searches are node-identical. Ignored with a message while Threads > 1. The stop flag is re-armed on every `go` (a new searcher is built by `ucinewgame`).

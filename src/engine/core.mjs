@@ -435,7 +435,7 @@ export class Position {
     for (let b = 0; b < 4; b++) {
       if (this.castling & (1 << b)) { lo ^= ZOBRIST.castle[b].lo; hi ^= ZOBRIST.castle[b].hi; }
     }
-    if (this.ep >= 0) {
+    if (this.ep >= 0 && this.epHashable(this.ep, this.turn)) {
       const k = ZOBRIST.ep[fileOf(this.ep)];
       lo ^= k.lo; hi ^= k.hi;
     }
@@ -865,6 +865,18 @@ export class Position {
     return out;
   }
 
+  /**
+   * FIDE 9.2.2 / python-chess identity: an en passant square is part of the position only when a pawn of the
+   * side to move can pseudo-legally capture it. (A pinned capturer still counts here: exact legality would cost a
+   * make/unmake per double push.) `ep` is hashed under the same condition everywhere, so equal positions hash equally.
+   */
+  epHashable(ep, side) {
+    const dir = side === WHITE ? -16 : 16;
+    const pawn = makePiece(PAWN, side);
+    const a = ep - dir - 1, c = ep - dir + 1;
+    return (((a & 0x88) === 0 && this.board[a] === pawn) || ((c & 0x88) === 0 && this.board[c] === pawn));
+  }
+
   /* ---------------- transitions ---------------- */
 
   makeMove(m) {
@@ -877,6 +889,7 @@ export class Position {
     const b = this.board;
     const piece = b[from];
     const type = pieceType(piece);
+    const epWasHashed = this.ep >= 0 && this.epHashable(this.ep, us);
 
     const undo = {
       move: m, captured: EMPTY, capSq: -1,
@@ -947,13 +960,13 @@ export class Position {
     }
 
     // en passant square
-    if (this.ep >= 0) {
+    if (epWasHashed) {
       const k = ZOBRIST.ep[fileOf(this.ep)];
       this.hashLo = (this.hashLo ^ k.lo) >>> 0;
       this.hashHi = (this.hashHi ^ k.hi) >>> 0;
     }
     this.ep = (flags & FLAG_DOUBLE) ? (from + to) / 2 : -1;
-    if (this.ep >= 0) {
+    if (this.ep >= 0 && this.epHashable(this.ep, them)) {
       const k = ZOBRIST.ep[fileOf(this.ep)];
       this.hashLo = (this.hashLo ^ k.lo) >>> 0;
       this.hashHi = (this.hashHi ^ k.hi) >>> 0;
@@ -1047,9 +1060,11 @@ export class Position {
       repLimit: this.repLimit
     };
     if (this.ep >= 0) {
-      const k = ZOBRIST.ep[fileOf(this.ep)];
-      this.hashLo = (this.hashLo ^ k.lo) >>> 0;
-      this.hashHi = (this.hashHi ^ k.hi) >>> 0;
+      if (this.epHashable(this.ep, this.turn)) {
+        const k = ZOBRIST.ep[fileOf(this.ep)];
+        this.hashLo = (this.hashLo ^ k.lo) >>> 0;
+        this.hashHi = (this.hashHi ^ k.hi) >>> 0;
+      }
       this.ep = -1;
     }
     this.turn = opposite(this.turn);

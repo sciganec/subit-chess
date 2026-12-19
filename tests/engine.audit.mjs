@@ -459,5 +459,20 @@ check('the next search of the same position consults Memory', (() => {
 })(),
   'Memory hit rate rises on a repeated position');
 
+// en passant square is part of the position (hash / repetition) only when a pawn can capture it (FIDE 9.2.2)
+{
+  const A = Position.start(), B = Position.start();
+  const play = (pos, ucis) => { for (const u of ucis) { const m = pos.legalMoves().find((x) => moveToUci(x) === u); if (!m) throw new Error('illegal ' + u); pos.pushRep(); pos.makeMove(m); } };
+  // same position (black to move) reached with and without a final double push that no pawn can answer
+  play(A, ['e2e4', 'a7a6', 'h2h3']); play(B, ['h2h3', 'a7a6', 'e2e4']);
+  check('ep after an unanswerable double push is not hashed (equals the same position without it)', A.hashLo === B.hashLo && A.hashHi === B.hashHi && A.fen().split(' ')[0] === B.fen().split(' ')[0]);
+  const C = Position.start(), D = Position.start();
+  play(C, ['e2e4', 'b8c6', 'e4e5', 'd7d5']);               // d5: the e5 pawn can capture en passant
+  play(D, ['e2e4', 'b8c6', 'e4e5', 'd7d6', 'a2a3', 'd6d5']);
+  check('ep that CAN be captured stays part of the hash', C.hashLo !== D.hashLo || C.hashHi !== D.hashHi);
+  const E = Position.fromFEN(C.fen());
+  check('recomputed hash equals the incremental one with an ep square', E.hashLo === C.hashLo && E.hashHi === C.hashHi);
+}
+
 console.log(fails === 0 ? '\nALL PASS' : `\n${fails} FAILURE(S)`);
 process.exit(fails === 0 ? 0 : 1);

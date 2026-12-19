@@ -33,7 +33,9 @@ check('lo and hi are independent: GF(2) rank of 600 key entries is 64 (was 32)',
   const m = new Map(); let conf = 0;
   const orig = e.evaluation.evaluate.bind(e.evaluation);
   e.evaluation.evaluate = (pos, d) => {
-    const f = pos.fen().split(' ').slice(0, 4).join(' ');
+    const parts = pos.fen().split(' ').slice(0, 4);
+    if (pos.ep >= 0 && !pos.epHashable(pos.ep, pos.turn)) parts[3] = '-';   // an uncapturable ep square is not part of the position (FIDE 9.2.2)
+    const f = parts.join(' ');
     const o = m.get(pos.key);
     if (o === undefined) m.set(pos.key, f); else if (o !== f) conf++;
     return orig(pos, d);
