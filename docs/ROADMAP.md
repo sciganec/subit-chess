@@ -33,6 +33,13 @@ Run R2 per hook family in the order gravity/capthist → eval terms (kingdanger,
 ### R4 — release
 When R3 produces a result or the owner asks: cut v3.0.20 / v3.1.0 (bundle, manifest, CHANGELOG move from [Unreleased], tag — **only on the owner's explicit instruction**). Unmerged historic branches (`feat/subit-qi-v0.1.1`, `v3.0-alpha`, `work/subit-cpu-core-v0.1`) need an archive-or-delete decision from the owner.
 
+### Plan L — what this 2-core container can do alone (2026-12-19)
+Measured throughput with `--workers 2` (paired games, base vs base): **5,000 nodes/move ≈ 48 games/min, 10,000 ≈ 22, 25,000 ≈ 9**. So an SPSA iteration of 48 games at 5 k nodes costs ≈ 1 min and a 300-game confirmation at 25 k ≈ 35 min — feasible in-session, unlike the ≈ 10 h SPRTs.
+- **L1 (screen-tune):** SPSA at 5 k nodes, one hook family at a time, 40–60 iterations each, resumable state in `results/spsa_*.json` (kept out of git). Order: `kingDanger.scale` → `hangingPiece` → `pawnThreat` → `historyGravity.max` → `captureHist.scale`.
+- **L2 (confirm):** the tuned vector vs base at **25 k nodes, 300 games, two seeds** (same protocol as the null/negative results above). Only a lower CI bound > 0 earns an entry in the SPRT queue for the owner's machine.
+- **L3 (record):** every run, positive or negative, goes to CHANGELOG with W/D/L and CI; nothing changes a default without the owner's instruction.
+- **Known risk:** tuning at 5 k nodes optimises for shallow search; L2 at 25 k is the guard. A tuned value that wins at 5 k and loses at 25 k is recorded as such.
+
 ### Closed / demoted (with evidence)
 Bitboards (Amdahl 1.15×), TT-first (done), NNUE (dropped), Belnap/Ω root budget (−47 Elo, n.s.; four budget variants null), KPK at root/leaf (not proven useful), `improving` as configured (−81), `nmpd4` (−41), UCI stop/Hash (done), FIDE repetition (done), UI «Чому?» panel and field overlay (done, no Elo claim).
 
