@@ -15,6 +15,9 @@ Statuses:
 
 ## [Unreleased] — after v3.0.19 (merged from `work/3.0.18-nn`; nothing here changes a default)
 
+### R2 — SPSA tuner (`bench/spsa.mjs`)
+- Fishtest-style SPSA over named parameters using fixed-node paired matches (`--workers` for many cores); trajectory logged and resumable; per-iteration RNG so a resumed run equals a straight one. Inline configs in `match.mjs` (`cfgA`/`cfgB`). `tests/bench.spsa.mjs` checks the plumbing only — **no tuning run has been made**; a tuned vector is a candidate until a ≥ 1,000-game confirmation match. Example: `node bench/spsa.mjs --base gravity --set eval.kingDanger.enabled=true --param eval.kingDanger.scale:0.5:0.3:0:2 --iters 200 --games 64 --nodes 25000 --workers 8 --out results/spsa_kd.json`.
+
 ### R0/R1 — regression guard and parallel matches
 - `tests/engine.mates_guard.mjs` (in `test:engine`): ≥ 95 % of the 120 proved mates must be solved by depth 10 (baseline 97.5 %, 3 s).
 - `bench/match.mjs --workers N`: games run in N child processes (`bench/match_worker.mjs`) and are folded in index order, so W/D/L, the per-opening table and the SPRT stopping game are identical to a sequential run (`tests/bench.match_parallel.mjs`). Use `WORKERS=8 sh bench/sprt_queue.sh …` on a many-core machine.

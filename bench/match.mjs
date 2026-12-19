@@ -562,8 +562,9 @@ function parseArgs(argv) {
 
 /** One game of the match by index (deterministic: the same opts and i always give the same game). */
 export function makeGameRunner(opts) {
-  const a = resolveConfig(opts.a);
-  const b = resolveConfig(opts.b);
+  // opts.cfgA / opts.cfgB: inline {params, opts} configs (used by bench/spsa.mjs); otherwise the named ones
+  const a = opts.cfgA ? { cfg: opts.cfgA, depth: null } : resolveConfig(opts.a);
+  const b = opts.cfgB ? { cfg: opts.cfgB, depth: null } : resolveConfig(opts.b);
   const depthA = a.depth === null ? opts.depth : a.depth;
   const depthB = b.depth === null ? opts.depth : b.depth;
   const suite = loadSuite(opts.suite);

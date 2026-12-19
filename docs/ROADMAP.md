@@ -24,7 +24,7 @@ Mate-suite guard in `test:engine` (≥ 95 % of `bench/fens/mates.epd` solved by 
 ### R1 — test throughput: parallel matches (DONE 2026-12-19)
 `bench/match.mjs --workers N`: split paired openings across child processes, merge W/D/L in a fixed order so the result is identical to a sequential run with the same seed. Without this every Elo question costs ≈ 10 h on 2 cores; on an 8–16 core desktop it becomes ≈ 1–2 h. Exit: `--workers 2` reproduces the sequential W/D/L exactly on a 12-game smoke run.
 
-### R2 — a tuner, not more hooks
+### R2 — a tuner, not more hooks (tool DONE 2026-12-19; runs are the owner's)
 `bench/spsa.mjs`: SPSA over a named parameter vector (e.g. `historyGravity` scale, RFP/futility margins, `kingDanger` scale, `hangingPiece`, `pawnThreat`, LMR constants), fixed-node paired matches via R1, log every iteration, final candidate confirmed by a separate ≥ 1,000-game match against base before any default changes. Exit: smoke run on 2 parameters works and logs; real runs are the owner's (hours-to-days on many cores).
 
 ### R3 — tuning campaign (owner's machine)
