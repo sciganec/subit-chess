@@ -6,10 +6,11 @@
 # Usage:  sh bench/sprt_queue.sh [hook ...]      default: the full list below
 # Results: results/sprt_<hook>.json (+ progress lines on stderr: [sprt A vs B] N games W D L LLR x [la, lb]).
 set -e
+WORKERS=${WORKERS:-1}   # e.g. WORKERS=8 sh bench/sprt_queue.sh gravity  (same result as 1, just faster)
 mkdir -p results
 HOOKS=${*:-"gravity capthist cont1 cont12 probcut singular kingdanger hanging pawnthreat"}
 for h in $HOOKS; do
   echo "== $h vs base =="
   node bench/match.mjs --a "$h" --b base --sprt --nodes 25000 --elo0 0 --elo1 15 --games 2000 --seed 31 \
-    --suite bench/fens/openings.epd --variety --quiet --out "results/sprt_$h.json" || true
+    --suite bench/fens/openings.epd --variety --workers "$WORKERS" --quiet --out "results/sprt_$h.json" || true
 done

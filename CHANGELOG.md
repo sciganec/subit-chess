@@ -15,6 +15,13 @@ Statuses:
 
 ## [Unreleased] — after v3.0.19 (merged from `work/3.0.18-nn`; nothing here changes a default)
 
+### R2 — SPSA tuner (`bench/spsa.mjs`)
+- Fishtest-style SPSA over named parameters using fixed-node paired matches (`--workers` for many cores); trajectory logged and resumable; per-iteration RNG so a resumed run equals a straight one. Inline configs in `match.mjs` (`cfgA`/`cfgB`). `tests/bench.spsa.mjs` checks the plumbing only — **no tuning run has been made**; a tuned vector is a candidate until a ≥ 1,000-game confirmation match. Example: `node bench/spsa.mjs --base gravity --set eval.kingDanger.enabled=true --param eval.kingDanger.scale:0.5:0.3:0:2 --iters 200 --games 64 --nodes 25000 --workers 8 --out results/spsa_kd.json`.
+
+### R0/R1 — regression guard and parallel matches
+- `tests/engine.mates_guard.mjs` (in `test:engine`): ≥ 95 % of the 120 proved mates must be solved by depth 10 (baseline 97.5 %, 3 s).
+- `bench/match.mjs --workers N`: games run in N child processes (`bench/match_worker.mjs`) and are folded in index order, so W/D/L, the per-opening table and the SPRT stopping game are identical to a sequential run (`tests/bench.match_parallel.mjs`). Use `WORKERS=8 sh bench/sprt_queue.sh …` on a many-core machine.
+
 ### Phase 1 — `nmpd4` (null move only from depth 4): negative at 300 games
 - Seeds 41/42, 150 games each, 25,000 nodes/move: 53W 28D 69L and 43W 45D 62L; pooled **96W 73D 131L, score 44.2 %, ≈ −41 Elo, 95 % CI ≈ [−76, −7]**. Although it solves 119/120 of the mate suite (vs 117 for base), it is weaker in play: the null-move pruning that hides a few quiet mates buys more strength than it costs. Stays **off**; dropped from the SPRT queue. (Earlier runs of this config were lost when the session ended; this is a complete re-run.)
 
