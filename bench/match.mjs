@@ -525,7 +525,7 @@ export function summarize(games, side) {
  * ------------------------------------------------------------------ */
 
 function parseArgs(argv) {
-  const out = { games: 20, gamesSet: false, depth: 5, seed: 1, maxPlies: 300, a: 'base', b: 'plain', suite: null, out: null, quiet: false, variety: false, time: 0, nodes: 0, sprt: false, elo0: 0, elo1: 15, alpha: 0.05, beta: 0.05 };
+  const out = { games: 20, gamesSet: false, depth: 5, seed: 1, maxPlies: 300, a: 'base', b: 'plain', suite: null, out: null, quiet: false, variety: false, time: 0, nodes: 0, sprt: false, workers: 1, elo0: 0, elo1: 15, alpha: 0.05, beta: 0.05 };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const eq = a.indexOf('=');
@@ -537,6 +537,7 @@ function parseArgs(argv) {
       case '--list': out.list = true; break;
       case '--a': out.a = val; break;
       case '--b': out.b = val; break;
+      case '--workers': out.workers = Math.max(1, parseInt(val, 10) || 1); break;
       case '--games': out.games = parseInt(val, 10); out.gamesSet = true; break;
       case '--depth': out.depth = parseInt(val, 10); break;
       case '--seed': out.seed = parseInt(val, 10); break;
@@ -559,23 +560,18 @@ function parseArgs(argv) {
   return out;
 }
 
-export function runMatch(opts) {
+/** One game of the match by index (deterministic: the same opts and i always give the same game). */
+export function makeGameRunner(opts) {
   const a = resolveConfig(opts.a);
   const b = resolveConfig(opts.b);
-  const cfgA = a.cfg;
-  const cfgB = b.cfg;
   const depthA = a.depth === null ? opts.depth : a.depth;
   const depthB = b.depth === null ? opts.depth : b.depth;
   const suite = loadSuite(opts.suite);
   if (opts.variety) shuffle(suite, opts.seed);
-  const games = [];
-
-  let wins = 0, draws = 0, losses = 0;
-  let sprt = null;
-  for (let i = 0; i < opts.games; i++) {
+  return (i) => {
     const fen = suite[i % suite.length];
     const aWhite = i % 2 === 0;                 // colour balance
-    const r = playGame(cfgA, cfgB, fen, {
+    const r = playGame(a.cfg, b.cfg, fen, {
       depthA, depthB, pinA: a.depth !== null, pinB: b.depth !== null, maxPlies: opts.maxPlies, aWhite, timeMs: opts.time, nodes: opts.nodes || 0
     });
     const over = r.over || { result: 'draw' };
@@ -583,42 +579,93 @@ export function runMatch(opts) {
     const score = r.error ? 0
       : (over.result === 'draw' || !over.result) ? 0.5
       : ((over.result === 'white') === aWhite ? 1 : 0);
-    if (score === 1) wins++;
-    else if (score === 0.5) draws++;
-    else losses++;
-    games.push(Object.assign({}, r, { score, fen, aWhite, opener: i % suite.length }));
+    return Object.assign({}, r, { score, fen, aWhite, opener: i % suite.length });
+  };
+}
+
+/** Folds games in index order; shared by the sequential and the parallel driver so both stop at the same game. */
+function makeAccumulator(opts) {
+  const games = [];
+  let wins = 0, draws = 0, losses = 0, sprt = null, stopped = false;
+  const add = (g) => {
+    const i = games.length;
+    games.push(g);
+    if (g.score === 1) wins++; else if (g.score === 0.5) draws++; else losses++;
     if (opts.sprt && (i % 2 === 1)) {
       sprt = sprtStatus(wins, draws, losses, opts.elo0 ?? 0, opts.elo1 ?? 15, opts.alpha ?? 0.05, opts.beta ?? 0.05);
       if ((i + 1) % 20 === 0) console.error(`  [sprt ${opts.a} vs ${opts.b}] ${i + 1} games ${wins}W ${draws}D ${losses}L  LLR ${sprt.llr.toFixed(2)} [${sprt.la.toFixed(2)}, ${sprt.lb.toFixed(2)}]`);
-      if (sprt.decision !== 'CONTINUE') break;
+      if (sprt.decision !== 'CONTINUE') stopped = true;
     }
-  }
-
-  const summaryA = summarize(games, 'A');
-  if (opts.sprt) {
-    summaryA.sprt = sprt || sprtStatus(wins, draws, losses, opts.elo0 ?? 0, opts.elo1 ?? 15, opts.alpha ?? 0.05, opts.beta ?? 0.05);
-  }
-  // mean thinking time per move of each side: a time policy is only fairly compared
-  // against a fixed budget if both spend the same on average (SEARCH-15)
-  let msA = 0, mvA = 0, msB = 0, mvB = 0;
-  for (const g of games) {
-    if (!g.ms) continue;
-    const a = g.aWhite ? 'white' : 'black', b = g.aWhite ? 'black' : 'white';
-    msA += g.ms[a]; mvA += g.mv[a]; msB += g.ms[b]; mvB += g.mv[b];
-  }
-  summaryA.msPerMoveA = mvA ? msA / mvA : 0;
-  summaryA.msPerMoveB = mvB ? msB / mvB : 0;
-  return { configs: { a: opts.a, b: opts.b }, opts, games, summary: { a: summaryA } };
+    return stopped;
+  };
+  const finish = () => {
+    const summaryA = summarize(games, 'A');
+    if (opts.sprt) {
+      summaryA.sprt = sprt || sprtStatus(wins, draws, losses, opts.elo0 ?? 0, opts.elo1 ?? 15, opts.alpha ?? 0.05, opts.beta ?? 0.05);
+    }
+    // mean thinking time per move of each side: a time policy is only fairly compared
+    // against a fixed budget if both spend the same on average (SEARCH-15)
+    let msA = 0, mvA = 0, msB = 0, mvB = 0;
+    for (const g of games) {
+      if (!g.ms) continue;
+      const a = g.aWhite ? 'white' : 'black', b = g.aWhite ? 'black' : 'white';
+      msA += g.ms[a]; mvA += g.mv[a]; msB += g.ms[b]; mvB += g.mv[b];
+    }
+    summaryA.msPerMoveA = mvA ? msA / mvA : 0;
+    summaryA.msPerMoveB = mvB ? msB / mvB : 0;
+    return { configs: { a: opts.a, b: opts.b }, opts, games, summary: { a: summaryA } };
+  };
+  return { add, finish };
 }
 
-function main() {
+export function runMatch(opts) {
+  const run = makeGameRunner(opts);
+  const acc = makeAccumulator(opts);
+  for (let i = 0; i < opts.games; i++) if (acc.add(run(i))) break;
+  return acc.finish();
+}
+
+/**
+ * Same result as runMatch, with games played by `workers` child processes (bench/match_worker.mjs).
+ * Games are folded strictly in index order, so the W/D/L, the per-opening table and the SPRT stopping point are
+ * identical to a sequential run; only the wall-clock changes. In-flight games past an SPRT stop are discarded.
+ */
+export async function runMatchParallel(opts, workers) {
+  const { fork } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  const workerPath = fileURLToPath(new URL('./match_worker.mjs', import.meta.url));
+  const acc = makeAccumulator(opts);
+  const done = new Map();
+  let nextIssue = 0, nextFold = 0, finished = false;
+  const kids = [];
+  return new Promise((resolve, reject) => {
+    const stopAll = () => { finished = true; for (const k of kids) { try { k.kill(); } catch { /* gone */ } } };
+    const pump = () => {
+      while (!finished && done.has(nextFold)) {
+        const g = done.get(nextFold); done.delete(nextFold); nextFold++;
+        if (acc.add(g) || nextFold >= opts.games) { stopAll(); resolve(acc.finish()); return; }
+      }
+    };
+    const issue = (k) => { if (!finished && nextIssue < opts.games) k.send({ i: nextIssue++ }); };
+    for (let w = 0; w < Math.max(1, workers); w++) {
+      const k = fork(workerPath, [], { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
+      kids.push(k);
+      k.on('message', (m) => { if (m.error) { stopAll(); reject(new Error(m.error)); return; } done.set(m.i, m.game); pump(); issue(k); });
+      k.on('error', (e) => { stopAll(); reject(e); });
+      k.send({ init: opts });
+      issue(k);
+    }
+  });
+}
+
+async function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (opts.list) {
     for (const [name, cfg] of Object.entries(CONFIGS)) console.log(`  ${name.padEnd(10)} ${cfg.label}`);
     return;
   }
 
-  const result = runMatch(opts);
+  const result = opts.workers > 1 ? await runMatchParallel(opts, opts.workers) : runMatch(opts);
   const s = result.summary.a;
   const label = `${opts.a} vs ${opts.b}`;
 
@@ -656,4 +703,4 @@ function main() {
 
 const invoked = typeof process !== 'undefined' && Array.isArray(process.argv) &&
   /match\.mjs$/.test(process.argv[1] || '');
-if (invoked) main();
+if (invoked) main().catch((e) => { console.error(e); process.exit(1); });

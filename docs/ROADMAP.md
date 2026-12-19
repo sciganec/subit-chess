@@ -18,10 +18,10 @@ teacher pipeline and the diffusion generator were removed in v3 — see
 
 **Where we are (main @ 393d556).** Strength ≈ 2250–2500 vs Stockfish `UCI_Elo` at 100–300 ms (indicative, `docs/ANCHOR_2026-12-18.md`). Correctness is fuzz-verified against python-chess (movegen, hashing, FIDE repetition, dead positions). Every default-off search/eval hook measured so far with first-guess parameters is **not better**: `improving` −81 Elo [−117, −47], `nmpd4` −41 [−76, −7], `historyGravity` −12 [−47, +25] (null); the others are untested. Throughput: TT-move-first already present, bitboards fail the Amdahl gate. NNUE dropped (data cost ≈ 475 h per 2 M independent positions). Conclusion: **more hooks with guessed constants will not help; the bottleneck is test throughput and parameter tuning, not ideas.**
 
-### R0 — keep what works from regressing (cheap, in-session)
+### R0 — keep what works from regressing (DONE 2026-12-19)
 Mate-suite guard in `test:engine` (≥ 95 % of `bench/fens/mates.epd` solved by depth 10; baseline 97.5 %), plus the existing gauntlet/fuzz. Exit: guard in CI.
 
-### R1 — test throughput: parallel matches
+### R1 — test throughput: parallel matches (DONE 2026-12-19)
 `bench/match.mjs --workers N`: split paired openings across child processes, merge W/D/L in a fixed order so the result is identical to a sequential run with the same seed. Without this every Elo question costs ≈ 10 h on 2 cores; on an 8–16 core desktop it becomes ≈ 1–2 h. Exit: `--workers 2` reproduces the sequential W/D/L exactly on a 12-game smoke run.
 
 ### R2 — a tuner, not more hooks
