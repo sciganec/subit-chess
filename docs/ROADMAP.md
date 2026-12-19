@@ -16,7 +16,26 @@ teacher pipeline and the diffusion generator were removed in v3 — see
 
 ## Plan v3.1 (2026-12-19) — what the evidence says to do next
 
-**Where we are (main @ 393d556).** Strength ≈ 2250–2500 vs Stockfish `UCI_Elo` at 100–300 ms (indicative, `docs/ANCHOR_2026-12-18.md`). Correctness is fuzz-verified against python-chess (movegen, hashing, FIDE repetition, dead positions). Every default-off search/eval hook measured so far with first-guess parameters is **not better**: `improving` −81 Elo [−117, −47], `nmpd4` −41 [−76, −7], `historyGravity` −12 [−47, +25] (null); the others are untested. Throughput: TT-move-first already present, bitboards fail the Amdahl gate. NNUE dropped (data cost ≈ 475 h per 2 M independent positions). Conclusion: **more hooks with guessed constants will not help; the bottleneck is test throughput and parameter tuning, not ideas.**
+**State update (2026-12-20, main @ d8de102).** Repo synced with origin/main; stale remote branches removed. UCI hang on quit/EOF fixed (d8de102), test:engine/test:app/release manifest/build green. Engine defaults unchanged; no new Elo claim.
+
+**Where we are.** Strength ~2250-2500 vs Stockfish UCI_Elo at 100-300 ms (indicative only, docs/ANCHOR_2026-12-18.md; not a human rating). Correctness is fuzz-verified (movegen/hashing/FIDE repetition/dead positions). Default-off hooks measured with first-guess params are not better so far: improving -81 Elo [-117,-47], nmpd4 -41 [-76,-7], historyGravity -12 [-47,+25] (null); others untested. TT-move-first is present; bitboards fail Amdahl gate; NNUE dropped (data cost too high). Bottleneck: **test throughput + parameter tuning**, not more hooks.
+
+### Next actions (priority)
+
+| Priority | Action | Gate / exit | Risk |
+|---|---|---|---|
+| P0 | Keep main green | test:engine, test:app, manifest, build, UCI robust pass on every fix | low |
+| P1 | Run SPSA (R2) for one hook family at a time (gravity/capthist first) on owner machine | fixed-node paired matches, logged; only then SPRT confirmation >=1000 games + gauntlet 12/12 + mate suite >=95% | medium (tuning cost) |
+| P1 | Confirm any candidate before default change | SPRT H1 accepted (elo0 0 elo1 10/15) + no regression in mates/gauntlet/fuzz; else keep default-off and record | medium |
+| P2 | External anchor (Gate 5) | bench/uci_match.mjs / anchor scripts vs Stockfish limited UCI_Elo, color-paired, report as limited-strength only | low/medium |
+| P2 | UCI/bench hygiene | keep quit/stop/go infinite robust; ensure no-hang behavior in CLI/worker paths | low |
+| P3 | Throughput only with proof | TT/probe/movegen micro-opts accepted only with >=5% measured speedup, identical nodes/move where required, all tests/fuzz clean | high for bitboards |
+| P3 | NNUE | only if independent labeled data budget exists; held-out loss must beat handcrafted before integration | very high |
+
+### Kill / stop rules
+- Hook: if tuned run shows no gain / SPRT accepts H0 -> keep default-off, record result, do not enable by default.
+- Perf refactor: if < target speedup or any correctness/fuzz regression -> revert.
+- No Elo/strength claim without external anchor; no CI workflow changes without explicit permission.
 
 ### R0 — keep what works from regressing (DONE 2026-12-19)
 Mate-suite guard in `test:engine` (≥ 95 % of `bench/fens/mates.epd` solved by depth 10; baseline 97.5 %), plus the existing gauntlet/fuzz. Exit: guard in CI.
