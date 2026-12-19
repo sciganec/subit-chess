@@ -534,6 +534,7 @@ function parseArgs(argv) {
     const next = argv[i + 1];
     const val = eq > 0 ? a.slice(eq + 1) : (next !== undefined && !next.startsWith("--") ? argv[++i] : true);
     switch (key) {
+      case '--help': case '-h': out.help = true; break;
       case '--list': out.list = true; break;
       case '--a': out.a = val; break;
       case '--b': out.b = val; break;
@@ -661,6 +662,28 @@ export async function runMatchParallel(opts, workers) {
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
+  if (opts.help) {
+    console.log(`Usage: node bench/match.mjs [options]
+  --a <name>           engine/config A (default: base)
+  --b <name>           engine/config B (default: plain)
+  --list               list configs
+  --games <n>          games (default: 20; SPRT default: 1000)
+  --depth <n>          fixed depth
+  --nodes <n>          fixed nodes/move
+  --time <ms>          fixed time/move
+  --seed <n>           RNG seed
+  --plies <n>          max plies (default: 300)
+  --suite <file>       openings EPD/FEN suite
+  --variety            randomize opening pick
+  --workers <n>        parallel workers (deterministic merge)
+  --sprt               SPRT stop rule
+  --elo0/--elo1        SPRT bounds (default: 0/15)
+  --alpha/--beta       SPRT risks (default: 0.05/0.05)
+  --out <file>         write JSON result
+  --quiet              suppress per-game lines
+  --help               show help`);
+    return;
+  }
   if (opts.list) {
     for (const [name, cfg] of Object.entries(CONFIGS)) console.log(`  ${name.padEnd(10)} ${cfg.label}`);
     return;
