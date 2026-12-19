@@ -440,6 +440,7 @@ outline:2px solid var(--accent);outline-offset:2px}
         <button class="btn primary" id="new-game">⚡ Нова гра</button>
         <button class="btn" id="undo">↶ Скасувати</button>
         <button class="btn" id="hint">💡 Підказка</button>
+        <button class="btn" id="explain-btn" title="Чому саме цей хід: докази, альтернативи, що не вирішено">🔍 Чому?</button>
         <button class="btn danger" id="resign">🏳 Здатися</button>
       </div>
       <div class="level-pills" id="level-pills">
@@ -498,6 +499,14 @@ outline:2px solid var(--accent);outline-offset:2px}
       <button class="btn" id="fen-copy">Копіювати</button>
       <button class="btn primary" id="fen-load">Завантажити</button>
     </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="explain-modal">
+  <div class="modal wide">
+    <h3>🔍 Чому цей хід? <span class="close-x" data-close="explain-modal">×</span></h3>
+    <div class="help-content" id="explain-body"></div>
+    <button class="btn primary full" data-close="explain-modal" style="width:100%;margin-top:14px">Закрити</button>
   </div>
 </div>
 
@@ -9611,6 +9620,30 @@ function hint() {
   }, 30);
 }
 
+/* Decision record for the side to move (explain.mjs). Shown with textContent only; it never changes the game, and
+   it states what is verified, estimated or unknown. Depth 4 keeps the main thread responsive. */
+function explainPosition() {
+  if (state.thinking || state.over) return;
+  const body = $('explain-body');
+  body.textContent = 'Аналіз…';
+  openModal('explain-modal');
+  setTimeout(() => {
+    let d = null;
+    try { d = engine.explain({ depth: 4, alternatives: 3 }); } catch (err) { console.warn(err); }
+    body.textContent = '';
+    const addTo = (parent, tag, text) => { const el = document.createElement(tag); el.textContent = text; parent.appendChild(el); return el; };
+    const add = (tag, text) => addTo(body, tag, text);
+    const list = (items) => { const ul = add('ul', ''); for (const t of items) addTo(ul, 'li', t); };
+    if (!d || !d.move) { add('p', d && d.note ? d.note : 'Немає даних.'); return; }
+    add('h4', 'Хід ' + d.san + ' (' + (Math.abs(d.value) > 90000 ? 'форсований мат' : (d.value / 100).toFixed(2) + ' пішака') + ', глибина ' + (d.search ? d.search.depth : '?') + ')');
+    add('h4', 'Докази (статус)');
+    list(d.evidence.map((c) => c.text + ' — ' + c.status));
+    if (d.alternatives.length) { add('h4', 'Альтернативи'); list(d.alternatives.map((a) => a.san + ': ' + a.rejected_because)); }
+    if (d.unresolved && d.unresolved.length) { add('h4', 'Не вирішено'); list(d.unresolved); }
+    add('p', d.confidence && d.confidence.note ? d.confidence.note : '');
+  }, 30);
+}
+
 function resign() {
   if (state.over) return;
   state.over = true;
@@ -9781,6 +9814,7 @@ function bindEvents() {
   $('new-game').addEventListener('click', () => newGame(START_FEN));
   $('undo').addEventListener('click', undoMove);
   $('hint').addEventListener('click', hint);
+  $('explain-btn').addEventListener('click', explainPosition);
   $('resign').addEventListener('click', resign);
   $('btn-flip').addEventListener('click', () => { state.flipped = !state.flipped; renderBoard(); });
   $('btn-export').addEventListener('click', exportPGN);

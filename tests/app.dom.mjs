@@ -230,6 +230,17 @@ check('a move was played from the custom position', S.history.length === 1, Stri
 click(doc.getElementById('undo'));
 check('undo returns to the custom start FEN', S.fen === CUSTOM, S.fen);
 
+/* "Why?" panel: decision record from explain.mjs, rendered with textContent, game state untouched */
+loadFen('6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1');   // Rd8 is mate in one
+const fenBefore = S.fen, histBefore = S.history.length;
+click(doc.getElementById('explain-btn'));
+await wait(1500);
+const eb = doc.getElementById('explain-body');
+check('explain panel opens and names the move', doc.getElementById('explain-modal').classList.contains('on') && /Хід Rd8/.test(eb.textContent), eb.textContent.slice(0, 120));
+check('explain panel lists evidence, alternatives and unresolved items', eb.querySelectorAll('h4').length >= 3 && eb.querySelectorAll('li').length >= 3, String(eb.querySelectorAll('li').length));
+check('explain panel does not change the game', S.fen === fenBefore && S.history.length === histBefore);
+check('explain panel injects no markup (textContent only)', eb.querySelectorAll('script,img,a').length === 0);
+
 check('no runtime errors were reported', errors.length === 0, errors.join('; '));
 
 dom.window.close();

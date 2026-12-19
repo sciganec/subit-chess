@@ -15,6 +15,9 @@ Statuses:
 
 ## [Unreleased] — after v3.0.19 (merged from `work/3.0.18-nn`; nothing here changes a default)
 
+### Phase 4 — «🔍 Чому?» panel (work/phase4-ui)
+- New button in the web app opens a modal with the decision record from `explain.mjs` (depth 4, 3 alternatives): move, value (or "forced mate"), evidence claims with their status (EXACT / ESTIMATED / HEURISTIC / UNKNOWN), why each alternative was rejected, what is unresolved, and the not-calibrated confidence note. Rendered with `textContent` only; it does not touch the game or the playing engine's settings. No search/eval code changed, so no Elo claim. +4 DOM tests (`tests/app.dom.mjs`). Field-pressure panel (`field.mjs`) not done: it needs a per-square visual design decision.
+
 ### Small items (fix/small-items)
 - Web app: saved settings are copied key-by-key for known keys only (was `Object.assign(state.settings, JSON.parse(localStorage…))`, which let a `__proto__`/foreign key from storage reach the settings object).
 - CI: `npm ci` instead of `npm install` (lockfile is authoritative; `npm ci --dry-run` clean).
