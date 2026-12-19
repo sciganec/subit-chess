@@ -10,15 +10,32 @@ import net from 'node:net';
 const flag = new Int32Array(workerData.stopBuffer);
 let pending = '';
 const emit = (line) => {
+  const cmd = line.trim().split(/\s+/)[0];
   // only `stop` interrupts: a piped script `go depth 8` + `quit` must still finish its search
-  if (line.trim().split(/\s+/)[0] === 'stop') Atomics.add(flag, 0, 1);
+  if (cmd === 'stop') Atomics.add(flag, 0, 1);
   parentPort.postMessage(line);
+  if (cmd === 'quit') {
+    try { if (input) input.destroy(); } catch {}
+    try { parentPort.close(); } catch {}
+  }
 };
-const end = () => { if (pending) { emit(pending); pending = ''; } parentPort.postMessage(null); };
+const end = () => {
+  if (pending) { emit(pending); pending = ''; }
+  parentPort.postMessage(null);
+  try { if (input) input.destroy(); } catch {}
+  try { parentPort.close(); } catch {}
+};
 
 let st = null;
 try { st = fstatSync(0); } catch { /* no stdin */ }
 let input;
+
+// Graceful shutdown requested by the parent UCI process.
+parentPort.on('message', (message) => {
+  if (message !== 'shutdown') return;
+  if (input) input.destroy();
+  parentPort.close();
+});
 if (!st) { end(); }
 else {
   input = (st.isFIFO() || st.isSocket()) ? new net.Socket({ fd: 0, readable: true, writable: false }) : createReadStream(null, { fd: 0, autoClose: false });

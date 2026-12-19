@@ -543,7 +543,9 @@ async function runUci() {
     }
     if (t === 'isready') { send('readyok'); return; }
     if (t === 'ucinewgame') { engine.reset(); return; }
-    if (t === 'quit') process.exit(0);
+    if (t === 'quit') {
+      process.exit(0);
+    }
     if (t === 'stop') { stopsSeen++; return; }
     if (t.startsWith('setoption')) {
       const nameM = t.match(/\bname\s+(.+?)\s+value\s+(.*)$/i) || t.match(/\bname\s+(.+)$/i);
@@ -679,7 +681,16 @@ async function runUci() {
   };
 
   await new Promise((resolve) => {
-    reader.on('message', (line) => { if (line === null) resolve(); else handle(line); });
+    reader.once('exit', resolve);
+
+    reader.on('message', (line) => {
+      if (line === null) {
+        try { reader.postMessage('shutdown'); } catch {}
+        setTimeout(() => { try { reader.terminate(); } catch {} }, 100).unref?.();
+      } else {
+        handle(line);
+      }
+    });
   });
   process.exit(0);
 }
