@@ -528,3 +528,5 @@ Decision 2026-12-19 (owner): Phase 5 option (c) — NNUE is dropped from v4.0; t
 Phase 1 result — `nmpd4`: 300 games, 44.2 % (≈ −41 Elo, CI [−76, −7]) → dropped from the SPRT queue. Mate-suite solve rate is not a proxy for strength. Queue now: `gravity` (null at 300 games), then `capthist`, `cont1`, `cont12`, `probcut`, `singular`, `kingdanger`, `hanging`, `pawnthreat`.
 
 Plan L result 1: `kingDanger` — SPSA flat at 5 k nodes; tuned vs base at 25 k: −89 Elo [−128, −52] → dropped. Protocol refinement for L1: screen each remaining hook at 25 k × 300 games first; tune only hooks that are not clearly negative (capthist, cont1/cont12, hanging, pawnthreat, probcut, singular still unscreened).
+
+Plan L screen 2: `capthist` 300 games @25k: 51.3 % (≈ +9, CI [−26, +45]) — not negative; candidate for tuning + SPRT. Remaining unscreened: cont1, cont12, hanging, pawnthreat, probcut, singular.
