@@ -181,6 +181,7 @@ export const CONFIGS = {
   improving: { label: 'improving flag gates pruning/LMR', params: { search: { improving: { enabled: true } } }, opts: {} },
   probcut: { label: 'ProbCut (depth 5, margin 100)', params: { search: { probCut: { enabled: true, depth: 5, margin: 100, seeMargin: 0 } } }, opts: {} },
   singular: { label: 'singular extension', params: { search: { singular: { enabled: true, minDepth: 6, margin: 2, ext: 1, doubleMargin: 16, maxDepth: 32 } } }, opts: {} },
+  kdtuned: { label: 'king-danger table, SPSA-tuned scale 0.5065 (5k nodes, 40 iters)', params: { eval: { kingDanger: { enabled: true, scale: 0.5065 } } }, opts: {} },
   kingdanger: { label: 'nonlinear king-danger table (scale 1)', params: { eval: { kingDanger: { enabled: true, scale: 1 } } }, opts: {} },
   hanging: { label: 'hanging-piece penalty 10', params: { eval: { hanging: 10 } }, opts: {} },
   pawnthreat: { label: 'pawn-threat penalty 15', params: { eval: { pawnThreat: 15 } }, opts: {} },

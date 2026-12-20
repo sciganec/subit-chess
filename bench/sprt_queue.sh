@@ -8,7 +8,7 @@
 set -e
 WORKERS=${WORKERS:-1}   # e.g. WORKERS=8 sh bench/sprt_queue.sh gravity  (same result as 1, just faster)
 mkdir -p results
-HOOKS=${*:-"gravity capthist cont1 cont12 probcut singular kingdanger hanging pawnthreat"}
+HOOKS=${*:-"gravity capthist cont1 cont12 probcut singular hanging pawnthreat"}
 for h in $HOOKS; do
   echo "== $h vs base =="
   node bench/match.mjs --a "$h" --b base --sprt --nodes 25000 --elo0 0 --elo1 15 --games 2000 --seed 31 \
