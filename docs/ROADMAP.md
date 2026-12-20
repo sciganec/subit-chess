@@ -530,3 +530,5 @@ Phase 1 result — `nmpd4`: 300 games, 44.2 % (≈ −41 Elo, CI [−76, −7]) 
 Plan L result 1: `kingDanger` — SPSA flat at 5 k nodes; tuned vs base at 25 k: −89 Elo [−128, −52] → dropped. Protocol refinement for L1: screen each remaining hook at 25 k × 300 games first; tune only hooks that are not clearly negative (capthist, cont1/cont12, hanging, pawnthreat, probcut, singular still unscreened).
 
 Plan L screen 2: `capthist` 300 games @25k: 51.3 % (≈ +9, CI [−26, +45]) — not negative; candidate for tuning + SPRT. Remaining unscreened: cont1, cont12, hanging, pawnthreat, probcut, singular.
+
+Plan L screen 3: `cont1` 300 games @25k: 50.3 % (+2, CI [−33, +37], LLR −0.25) → inconclusive. All Phase-1 screens with artifacts and the method are in `bench/results/phase1/MANIFEST.md`. Queue (one hook at a time): cont12 (running) → probcut → singular → hanging → pawnthreat (`improving` and tuned `kingDanger` already H0).

@@ -18,6 +18,9 @@ Statuses:
 ### Plan L screen — `captureHist` (scale 1): null / slightly positive at 300 games
 - Seeds 41/42 × 150 games, 25,000 nodes/move: 69W 28D 53L and 55W 32D 63L; pooled **124W 60D 116L, 51.3 %, ≈ +9 Elo, 95 % CI ≈ [−26, +45]**. Not distinguishable from 0 and not negative, so it stays in the SPRT queue (and is the first candidate for SPSA of `captureHist.scale`). Stays **off**.
 
+### Plan L screen — `cont1` (1-ply continuation history): null at 300 games
+- Seeds 41/42 × 150, 25,000 nodes/move: 66W 21D 63L and 52W 45D 53L; pooled **118W 66D 116L, 50.3 %, ≈ +2 Elo, 95 % CI [−33, +37]**, LLR −0.25 in [−2.94, 2.94] (after-the-fact, [0, 15]) → inconclusive; no evidence of gain. First launch lost to a container restart and re-run unchanged. Artifacts and a reproducibility check: `bench/results/phase1/` (`MANIFEST.md`, `bench/series_report.mjs`). Correction to the `nmpd4` entry: by LLR it is *inconclusive* (−2.38 > −2.94); it was dropped because its CI excludes 0.
+
 ### 2026-12-20 — UCI hang fix + repo hygiene (no engine-default change)
 - Fixed UCI CLI hang on quit/EOF: stdin worker now self-closes on quit/EOF; parent UCI loop exits cleanly (fallback terminate on EOF). `tests/engine.uci_robust.mjs` passes (22/22). Rebuilt bundles.
 - Repo hygiene: stale remote branches removed; `docs/ROADMAP.md` refreshed with current state/next actions. No search/eval defaults changed, no Elo claim.
