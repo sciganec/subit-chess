@@ -19,6 +19,10 @@ Statuses:
 - Fixed UCI CLI hang on quit/EOF: stdin worker now self-closes on quit/EOF; parent UCI loop exits cleanly (fallback terminate on EOF). `tests/engine.uci_robust.mjs` passes (22/22). Rebuilt bundles.
 - Repo hygiene: stale remote branches removed; `docs/ROADMAP.md` refreshed with current state/next actions. No search/eval defaults changed, no Elo claim.
 
+### Plan L1/L2 — `kingDanger` SPSA at 5k nodes, confirmed at 25k: negative
+- SPSA (`bench/spsa.mjs`, 40 iterations × 48 paired games at 5,000 nodes, `eval.kingDanger.scale` from 0.6, c = 0.3): the vector barely moved (0.6 → 0.5065; plus-side scores 34–63 %, no consistent direction), i.e. the surface is flat/noisy at this budget.
+- Confirmation at 25,000 nodes, seeds 41/42 × 150 games, config `kdtuned` (scale 0.5065) vs base: 48W 18D 84L and 46W 19D 85L; pooled **94W 37D 169L, 37.5 %, ≈ −89 Elo, 95 % CI ≈ [−128, −52]**. The nonlinear king-danger table, as implemented, loses clearly. It stays **off**; `kingdanger`/`kdtuned` leave the SPRT queue. Lesson: the 5k-node SPSA could not even tell scale 0.6 from 0.5 here, so cheap tuning at this budget finds nothing when the term itself is wrong — test whether a hook beats base at all (300 games at 25k) *before* tuning its constants.
+
 ### R2 — SPSA tuner (`bench/spsa.mjs`)
 - Fishtest-style SPSA over named parameters using fixed-node paired matches (`--workers` for many cores); trajectory logged and resumable; per-iteration RNG so a resumed run equals a straight one. Inline configs in `match.mjs` (`cfgA`/`cfgB`). `tests/bench.spsa.mjs` checks the plumbing only — **no tuning run has been made**; a tuned vector is a candidate until a ≥ 1,000-game confirmation match. Example: `node bench/spsa.mjs --base gravity --set eval.kingDanger.enabled=true --param eval.kingDanger.scale:0.5:0.3:0:2 --iters 200 --games 64 --nodes 25000 --workers 8 --out results/spsa_kd.json`.
 
