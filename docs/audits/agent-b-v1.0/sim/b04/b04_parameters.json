@@ -1,0 +1,24 @@
+{
+ "baseline_commit": "25c4280844a896a10cbe12a67f41c33473e1e127",
+ "reps_main": 50000,
+ "cluster_params": {
+  "reps": 50000,
+  "cap_pairs": 2000,
+  "bounds": 2.9444389791664403,
+  "elo0": 0,
+  "elo1": 15,
+  "draw_rate": 0.22,
+  "min_pairs": 10,
+  "numpy": "1.26.4",
+  "llr": "B-03 trinomial-convolution plug-in (comparability)"
+ },
+ "methods_params": {
+  "reps": 50000,
+  "cap_pairs_primary": 2000,
+  "bound": 2.9444389791664403,
+  "mu1": 0.5215733330511455,
+  "delta": 0.021573333051145505,
+  "numpy": "1.26.4"
+ },
+ "note": "Full per-scenario seeds and parameters are inside b04_results.json (cluster/methods sections)."
+}

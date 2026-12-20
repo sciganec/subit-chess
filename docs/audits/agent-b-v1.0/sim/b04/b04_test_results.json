@@ -1,0 +1,223 @@
+{
+ "tests": [
+  {
+   "test": "cat_probs_sum_elo0_d0.1",
+   "expected": 1.0,
+   "actual": 1.0,
+   "tolerance": 1e-12,
+   "pass_": true
+  },
+  {
+   "test": "cat_probs_sum_elo0_d0.22",
+   "expected": 1.0,
+   "actual": 1.0,
+   "tolerance": 1e-12,
+   "pass_": true
+  },
+  {
+   "test": "cat_probs_sum_elo0_d0.4",
+   "expected": 1.0,
+   "actual": 0.9999999999999999,
+   "tolerance": 1e-12,
+   "pass_": true
+  },
+  {
+   "test": "cat_probs_sum_elo15_d0.1",
+   "expected": 1.0,
+   "actual": 1.0,
+   "tolerance": 1e-12,
+   "pass_": true
+  },
+  {
+   "test": "cat_probs_sum_elo15_d0.22",
+   "expected": 1.0,
+   "actual": 1.0,
+   "tolerance": 1e-12,
+   "pass_": true
+  },
+  {
+   "test": "cat_probs_sum_elo15_d0.4",
+   "expected": 1.0,
+   "actual": 1.0,
+   "tolerance": 1e-12,
+   "pass_": true
+  },
+  {
+   "test": "cat_probs_sum_elo25_d0.1",
+   "expected": 1.0,
+   "actual": 1.0,
+   "tolerance": 1e-12,
+   "pass_": true
+  },
+  {
+   "test": "cat_probs_sum_elo25_d0.22",
+   "expected": 1.0,
+   "actual": 1.0,
+   "tolerance": 1e-12,
+   "pass_": true
+  },
+  {
+   "test": "cat_probs_sum_elo25_d0.4",
+   "expected": 1.0,
+   "actual": 0.9999999999999999,
+   "tolerance": 1e-12,
+   "pass_": true
+  },
+  {
+   "test": "category_llr_not_collapsed_max_abs_diff",
+   "expected": ">0.01",
+   "actual": 0.5418884778333748,
+   "pass_": true
+  },
+  {
+   "test": "joint33_llr_collapse_max_abs_diff",
+   "expected": 0.0,
+   "actual": 6.572520305780927e-14,
+   "tolerance": 1e-09,
+   "pass_": true
+  },
+  {
+   "test": "S1_category_single_llr",
+   "expected": -0.002643358428455356,
+   "actual": -0.002643358428455356,
+   "tolerance": 0,
+   "pass_": true
+  },
+  {
+   "test": "KL_H1_drift_per_pair",
+   "expected": 0.00239,
+   "actual": 0.002387734093893954,
+   "tolerance": 0.0002,
+   "pass_": true
+  },
+  {
+   "test": "E0_llr_negative",
+   "expected": "<0",
+   "actual": -0.002390174049678468,
+   "pass_": true
+  },
+  {
+   "test": "var_game_d22",
+   "expected": 0.195,
+   "actual": 0.195,
+   "tolerance": 1e-12,
+   "pass_": true
+  },
+  {
+   "test": "gspRT_drift_vs_KL",
+   "expected": 0.002387734093893954,
+   "actual": 0.0023867112765930615,
+   "tolerance": 0.0002,
+   "pass_": true
+  },
+  {
+   "test": "wald_asn_pairs_H1",
+   "expected": 1110,
+   "actual": 1109.8367644984046,
+   "tolerance": 60,
+   "pass_": true
+  },
+  {
+   "test": "varM_copula_rho-0.3",
+   "expected": 0.07511521889343019,
+   "actual": 0.07517001558593749,
+   "tolerance": 0.002,
+   "pass_": true
+  },
+  {
+   "test": "score_corr_rho-0.3",
+   "expected": "reported",
+   "actual": -0.22958749852892116,
+   "pass_": true
+  },
+  {
+   "test": "varM_copula_rho0.0",
+   "expected": 0.09749992926243244,
+   "actual": 0.09751686177500002,
+   "tolerance": 0.002,
+   "pass_": true
+  },
+  {
+   "test": "score_corr_rho0.0",
+   "expected": "reported",
+   "actual": -7.255135135114807e-07,
+   "pass_": true
+  },
+  {
+   "test": "varM_copula_rho0.3",
+   "expected": 0.11988463963143467,
+   "actual": 0.11968539551210935,
+   "tolerance": 0.002,
+   "pass_": true
+  },
+  {
+   "test": "score_corr_rho0.3",
+   "expected": "reported",
+   "actual": 0.22958604750189401,
+   "pass_": true
+  },
+  {
+   "test": "icc_recovery_true0.1",
+   "expected": 0.1,
+   "actual": 0.09984228549424912,
+   "tolerance": 0.02,
+   "pass_": true
+  },
+  {
+   "test": "deff_m10_icc0.1",
+   "expected": 1.9,
+   "actual": 1.9,
+   "tolerance": 1e-12,
+   "pass_": true
+  },
+  {
+   "test": "boundary_first_crossing",
+   "expected": 4,
+   "actual": 4,
+   "tolerance": 0,
+   "pass_": true
+  },
+  {
+   "test": "reproducibility_max_diff",
+   "expected": 0.0,
+   "actual": 0.0,
+   "tolerance": 0,
+   "pass_": true
+  },
+  {
+   "test": "mc_wald_ci_coverage",
+   "expected": 0.95,
+   "actual": 0.952,
+   "tolerance": 0.02,
+   "pass_": true
+  },
+  {
+   "test": "fixedn1644_power_analytic",
+   "expected": 0.8,
+   "actual": 0.7999323426564884,
+   "tolerance": 0.03,
+   "pass_": true
+  },
+  {
+   "test": "fixedn_z_noncentrality",
+   "expected": "reported",
+   "actual": 2.8013401573957393,
+   "pass_": true
+  },
+  {
+   "test": "cap_no_crossing",
+   "expected": 0,
+   "actual": 0,
+   "tolerance": 0,
+   "pass_": true
+  },
+  {
+   "test": "mu1_15elo",
+   "expected": 0.52159,
+   "actual": 0.5215733330511455,
+   "tolerance": 0.0001,
+   "pass_": true
+  }
+ ],
+ "all_pass": true
+}
