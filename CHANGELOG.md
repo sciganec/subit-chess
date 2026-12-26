@@ -13,7 +13,18 @@ Statuses:
 
 ---
 
-## [Unreleased] — after v3.0.19 (merged from `work/3.0.18-nn`; nothing here changes a default)
+## [3.0.20] — 2026-12-26
+
+Maintenance & consolidation release packaging all post-v3.0.19 work (UCI quit/EOF hang fix, parallel `--workers` match/SPRT harness, SPSA tuner, Phase 1 screen artifacts, Agent B audits) plus repository cleanup. **No engine default behavior changes and no new Elo/strength claim.**
+
+- **Repository cleanup:**
+  - Removed local temporary files (`reports/`, `bench/nn/indep_*.jsonl`, `results/sprt_gravity_2026-12-20.log`, `.freebuff/`).
+  - Updated `.gitignore` to split `.vscode/` and `__pycache__/` and ignore `bench/nn/*.jsonl`.
+  - Removed byte-identical duplicates in `docs/` (`docs/theory/old/48-80/80_SUBIT_CHESS_SELF_REFLECTIVE_INTELLIGENCE_PROTOCOL.md`, `docs/audits/agent-b-v1.0/sim/b04/methods_test_results.json`).
+  - Removed one-off archived scripts (`bench/archive/`).
+  - Removed historical HTML build copies from `ver/` (retained in git tags and GitHub Releases) and replaced `src/subit_chess_v3.0.19.html` with `src/subit_chess_v3.0.20.html`.
+- **Included post-v3.0.19 work (previously `[Unreleased]`):**
+
 
 ### Plan L screen — `captureHist` (scale 1): null / slightly positive at 300 games
 - Seeds 41/42 × 150 games, 25,000 nodes/move: 69W 28D 53L and 55W 32D 63L; pooled **124W 60D 116L, 51.3 %, ≈ +9 Elo, 95 % CI ≈ [−26, +45]**. Not distinguishable from 0 and not negative, so it stays in the SPRT queue (and is the first candidate for SPSA of `captureHist.scale`). Stays **off**.

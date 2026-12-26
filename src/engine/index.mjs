@@ -29,7 +29,7 @@ import { MetaController, complexityOf, uncertaintyOf, riskOf, RISK_NAME } from '
 import { computeProfile, buildCertificate, U_SYM, U_TYPES } from './uncertainty.mjs';
 import { buildFieldDynamics } from './field.mjs';
 
-export const VERSION = '3.0.19';
+export const VERSION = '3.0.20';
 
 /* ------------------------------------------------------------------ *
  * Memory — a small, bounded game/analysis history (doc 05 §21)

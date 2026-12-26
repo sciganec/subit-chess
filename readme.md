@@ -6,12 +6,12 @@ UI that shows what the engine is actually thinking.
 
 Single-file HTML — no build step for the end user, no server, no CDN, no network access.
 
-**Latest release: v3.0.19** — audit v3.0.19 implementation pass (evidence-first, default-off): SPRT/nodes bench harness, pawn-hash eval cache, TT-move probe with legality guard, and gated search/eval hooks (improving, history gravity, 1/2-ply continuation history, capture history, pawn correction history, ProbCut, singular extension, hanging/pawn-threat/king-danger). No default behavior changes and no new Elo/strength claim.
-Release notes: [`CHANGELOG.md`](CHANGELOG.md) — [3.0.19], [3.0.18] and [3.0.17].
+**Latest release: v3.0.20** — consolidated release with repo cleanup, Phase 1 hook screens & audit docs, UCI hang fix, SPSA/SPRT parallel harness (`--workers`), KPK bitbase (opt-in), opening book (`OwnBook`, opt-in), and clean single-artifact packaging. No default behavior changes and no new Elo/strength claim.
+Release notes: [`CHANGELOG.md`](CHANGELOG.md) — [3.0.20], [3.0.19] and [3.0.18].
 
 ## Quick start
 
-Open `src/subit_chess_v3.0.19.html` in any modern browser (double-click works; the file is
+Open `src/subit_chess_v3.0.20.html` in any modern browser (double-click works; the file is
 fully self-contained).
 
 ```
