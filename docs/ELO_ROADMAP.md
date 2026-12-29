@@ -279,3 +279,12 @@ Window 50 screen: 52.5%. **Default aspiration window 15 -> 30 adopted.**
 The narrow window was a real brake: frequent fail-high/low re-searches
 ate the time budget. Next: re-anchor vs Stockfish at 1s/move (step 4),
 then widen/narrow around 30 and re-screen margins at the new window.
+
+**Re-anchor 2026-12-29 (same protocol as 2026-12-28, after aspiration 30
+and +5% NPS):** vs SF UCI_Elo 2200: 20W/11D/9L = 63.7% (~2298);
+2400: 14W/9D/17L = 46.2% (~2374); 2600: 8W/14D/18L = 37.5% (~2511).
+Scores are now monotonic in level. Honest range ~2300-2510 in Stockfish
+UCI_Elo terms at 300ms/move, working point ~2400 (was ~2360, range
+2250-2540). Raw games: bench/results/anchor-2026-12-29/. Next levers:
+window fine-tune around 30, margins re-screen at new window, time
+management investigation (mobility paradox), outcome-labelled Texel.
