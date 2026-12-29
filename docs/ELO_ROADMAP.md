@@ -233,3 +233,21 @@ the evaluateFast loop still runs for mobility/pawn masks, so the saved table
 lookups are worth less than the makeMove update cost. The remaining NPS
 lever is removing work from the leaf loop itself (mobility scans), which
 changes evaluation and therefore needs a match gate, not just a benchmark.
+
+## Roadmap v2 (2026-12-29, owner-directed)
+
+Phases 1-3 closed negative; Phase 4 first step (+5% NPS) adopted,
+incremental PST reverted. Remaining plan, in order, each step gated:
+
+1. **Leaf-loop ablation.** Mobility scans are the largest removable leaf
+   cost. Screen mobility-off vs base at fixed time (NPS gain counts) and
+   fixed nodes (pure eval cost). Adopt only if fixed-time >= 50% with
+   fixed-node loss < 3pp; then re-tune remaining weights.
+2. **Texel on independent positions.** Generate quiet positions from
+   suite playouts, label with Stockfish eval (distillation) and/or game
+   outcomes, tune PST deltas + eval weights with held-out split; confirm
+   by paired match before adopting. pstDelta plumbing already exists.
+3. **Search budget screens.** TT size, eval-cache size, aspiration window
+   at fixed time on the paired suite.
+4. **Re-anchor.** External Stockfish anchor at 1s/move, >=40 pairs/level,
+   plus a second independently rated engine if available.
