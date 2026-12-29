@@ -251,3 +251,11 @@ incremental PST reverted. Remaining plan, in order, each step gated:
    at fixed time on the paired suite.
 4. **Re-anchor.** External Stockfish anchor at 1s/move, >=40 pairs/level,
    plus a second independently rated engine if available.
+
+**Mobility ablation (2026-12-29): not adopted, paradox recorded.**
+Mobility-off vs base: fixed nodes 100 paired 49W/13D/38L = 55.5%, but
+fixed time 100 paired @200ms 24W/16D/60L = 32.0%, despite only ~5%
+ms/move difference at fixed nodes. A collapse of that size at fixed time
+with a neutral-to-positive fixed-node result points at time management /
+search instability interaction, not evaluation quality; adopting on either
+number alone would be wrong. Mobility stays on. Next: Texel dataset.
