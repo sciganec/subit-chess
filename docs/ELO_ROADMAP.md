@@ -215,3 +215,11 @@ maxAttackedVictim per quiet move (3.2%), isAttacked.
   (≈475 h of 2-core generation) and a held-out win before integration.
 - Belnap/Ω root budget, structural ordering, field-dynamics move influence:
   measured null/negative or descriptive-only; stay out of move choice.
+
+**Structural screens (2026-12-29, 100 paired @10k nodes, large suite):**
+lmrLog 37W/15D/48L = 44.5%; iir 36W/22D/42L = 47.0%; historyMalus
+41W/20D/39L = 51.0%. None adopted. With Phases 1-3 closed, the only
+remaining levers with expected value above match noise are NPS
+(incremental PST/material in make/unmake) and Texel tuning on independent
+positions. generateMoves pre-allocation was measured worse (125-129k vs
+135-139k nps) and reverted.
