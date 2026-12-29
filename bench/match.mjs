@@ -572,8 +572,13 @@ export function makeGameRunner(opts) {
   const suite = loadSuite(opts.suite);
   if (opts.variety) shuffle(suite, opts.seed);
   return (i) => {
-    const fen = suite[i % suite.length];
-    const aWhite = i % 2 === 0;                 // colour balance
+    // Paired scheduling (ELO_ROADMAP Phase 0): games 2k and 2k+1 share one opening
+    // with colours swapped, so the pair is the unit of independence and opening
+    // bias cancels within the pair. A match of 2N games uses N distinct openings;
+    // keep N <= suite.length or (position, colour) pairs repeat deterministically.
+    const opener = Math.floor(i / 2) % suite.length;
+    const fen = suite[opener];
+    const aWhite = i % 2 === 0;                 // colour balance within the pair
     const r = playGame(a.cfg, b.cfg, fen, {
       depthA, depthB, pinA: a.depth !== null, pinB: b.depth !== null, maxPlies: opts.maxPlies, aWhite, timeMs: opts.time, nodes: opts.nodes || 0
     });
@@ -582,7 +587,7 @@ export function makeGameRunner(opts) {
     const score = r.error ? 0
       : (over.result === 'draw' || !over.result) ? 0.5
       : ((over.result === 'white') === aWhite ? 1 : 0);
-    return Object.assign({}, r, { score, fen, aWhite, opener: i % suite.length });
+    return Object.assign({}, r, { score, fen, aWhite, opener });
   };
 }
 

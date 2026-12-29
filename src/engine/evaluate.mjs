@@ -283,7 +283,7 @@ function buildPieceSquareTables(params) {
 
 let TABLES = null;
 let TABLES_PARAMS = null;
-let TABLES_SIG = '';
+const TABLES_MAT = [0, 0, 0, 0, 0, 0];
 
 const PAWN_HASH_SIZE = 16384;
 const PAWN_HASH_MASK = PAWN_HASH_SIZE - 1;
@@ -417,18 +417,18 @@ function passedKingScore(pawnMask, kingSq, phase, passed, weight) {
   return bonus;
 }
 
-function tablesSig(params) {
-  const m = params && params.material ? params.material : DEFAULT_PARAMS.material;
-  return `${m.P}|${m.N}|${m.B}|${m.R}|${m.Q}|${params && params.pstRev ? params.pstRev : 0}`;
-}
-
 function tables(params) {
-  const sig = tablesSig(params);
   // AUD-311-11: invalidate on content change, not only object identity.
-  if (!TABLES || TABLES_PARAMS !== params || TABLES_SIG !== sig) {
+  // Numeric compare instead of a signature string: this runs at every leaf,
+  // and building the string was ~3% of search time plus GC pressure.
+  const m = params && params.material ? params.material : DEFAULT_PARAMS.material;
+  const rev = params && params.pstRev ? params.pstRev : 0;
+  if (!TABLES || TABLES_PARAMS !== params || TABLES_MAT[0] !== m.P || TABLES_MAT[1] !== m.N ||
+      TABLES_MAT[2] !== m.B || TABLES_MAT[3] !== m.R || TABLES_MAT[4] !== m.Q || TABLES_MAT[5] !== rev) {
     TABLES = buildPieceSquareTables(params);
     TABLES_PARAMS = params;
-    TABLES_SIG = sig;
+    TABLES_MAT[0] = m.P; TABLES_MAT[1] = m.N; TABLES_MAT[2] = m.B;
+    TABLES_MAT[3] = m.R; TABLES_MAT[4] = m.Q; TABLES_MAT[5] = rev;
   }
   return TABLES;
 }

@@ -457,6 +457,10 @@ export class MoveOrder {
     const cmMove = cmOn ? this.cm[MOVE_FROM(this.prevMove) * 128 + MOVE_TO(this.prevMove)] : 0;
     const contOn = this.params.search.contHist && this.params.search.contHist.enabled && this.prevMove;
     const cont2On = this.params.search.cont2Hist && this.params.search.cont2Hist.enabled && this.prev2Move;
+    const seeOn = this.params.search.see ? this.params.search.see.enabled !== false : true;
+    const capCfg = this.params.search.captureHist;
+    const capOn = !!(capCfg && capCfg.enabled);
+    const capScale = capOn ? (capCfg.scale || 1) : 1;
 
     for (let i = 0; i < n; i++) {
       const m = moves[i];
@@ -469,13 +473,12 @@ export class MoveOrder {
       if (flags & (FLAG_CAPTURE | FLAG_EP)) {
         const victim = (flags & FLAG_EP) ? PAWN : (board[to] & 7);
         const attacker = board[MOVE_FROM(m)] & 7;
-        const seeOn = this.params.search.see ? this.params.search.see.enabled !== false : true;
         const seeScore = seeOn ? seeSign(pos, m) : 0;
         if (seeOn && seeScore < 0) s += w.tactic * 0.2 + seeScore * 0.01; // bad capture: below quiet killers/history
         else s += w.tactic + MATERIAL[victim] * 10 - MATERIAL[attacker];
-        if (this.params.search.captureHist && this.params.search.captureHist.enabled) {
+        if (capOn) {
           const capIdx = ((us * 7 + attacker) * 128 + to) * 7 + victim;
-          s += (this.capHist[capIdx] / HISTORY_MAX) * w.tactic * 0.2 * (this.params.search.captureHist.scale || 1);
+          s += (this.capHist[capIdx] / HISTORY_MAX) * w.tactic * 0.2 * capScale;
         }
       } else if (flags & FLAG_PROMO) {
         s += w.tactic + MATERIAL[MOVE_PROMO(m)] * 8;
