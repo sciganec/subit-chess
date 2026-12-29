@@ -154,6 +154,18 @@ unchanged. Lesson: SPSA at 4k nodes overfits its own noise for margins whose
 effect grows with depth; any future margin tuning screens at >=10k nodes and
 confirms before adoption, exactly as the gate requires.
 
+**Eval-weights SPSA (2026-12-29): rejected at confirmation.**
+SPSA (40 iters x 32 games @10k nodes, R=2) moved mobility N 4->5.34,
+B 3->3.15, R 2->1.11, Q 1->1.46, bishopPair 30->37.8, doubled 14->13.3,
+isolated 16->10.8, outpost 35->32.8, direction stable from iteration ~3.
+Confirmation: 200 paired @10k nodes 81W/38D/81L = 50.0%; 100 paired @200ms
+35W/17D/48L = 43.5%. Defaults unchanged. Pattern across Phases 1-3: at this
+throughput (~4 games/min at 25k nodes) self-play cannot certify gains below
+~20 Elo, and every ready hook/weight vector is within noise of the current
+defaults. Remaining levers with non-noise expected value: NPS (incremental
+PST/material), search-structure screens not yet run on the paired suite
+(lmrLog, iir, historyMalus), and Texel on independent positions.
+
 ## Phase 4 — speed (NPS → depth)
 
 Depth 5 vs 4 scored 79% in self-play, so throughput is the largest single
