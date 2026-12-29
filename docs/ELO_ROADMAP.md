@@ -259,3 +259,14 @@ ms/move difference at fixed nodes. A collapse of that size at fixed time
 with a neutral-to-positive fixed-node result points at time management /
 search instability interaction, not evaluation quality; adopting on either
 number alone would be wrong. Mobility stays on. Next: Texel dataset.
+
+**Texel distillation (2026-12-29): both candidates rejected decisively.**
+Dataset: 8000 quiet positions from suite playouts, Stockfish depth-12 labels,
+7000/1000 train/held-out. Candidate 1 (free material scale, compressed
+P100->65 etc.): held-out MSE 0.0382->0.0356 but 200 paired @10k nodes
+56W/28D/116L = 35.0%. Candidate 2 (material fixed, weights >=0): held-out
+0.0382->0.0376, match 63W/32D/105L = 39.5% @10k, 35.5% @200ms. Fitting
+Stockfish static eval on random-playout positions actively hurts playing
+strength: distribution mismatch plus feature/scale mismatch. Texel on
+game-outcome labels from real games would be a different experiment;
+distillation as done here is closed. Next: budget screens (step 3).
