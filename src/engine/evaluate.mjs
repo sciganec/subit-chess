@@ -117,7 +117,7 @@ export const DEFAULT_PARAMS = {
     structExtension: { enabled: false, maxPly: 8 },   // SEARCH-14: pawn to 7th extends one ply
     extensionBudget: 6,
     quietThreatExtension: { enabled: false, maxPly: 2, minVictim: 900 },
-    aspiration: { window: 15, widen: 40, maxWiden: 8 },
+    aspiration: { window: 30, widen: 40, maxWiden: 8 },   // window 15->30: +57.5% over 300 paired @200ms (ELO_ROADMAP 2026-12-29)
     maxDepth: 64,
     nodeLimit: 0,          // 0 = unlimited
     timeLimitMs: 0,        // 0 = unlimited

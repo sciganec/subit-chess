@@ -270,3 +270,12 @@ Stockfish static eval on random-playout positions actively hurts playing
 strength: distribution mismatch plus feature/scale mismatch. Texel on
 game-outcome labels from real games would be a different experiment;
 distillation as done here is closed. Next: budget screens (step 3).
+
+**Budget screens + first adopted gain (2026-12-29).**
+TT 2^20 vs base 100 paired @200ms: 43W/14D/43L = 50.0% (not adopted).
+Aspiration window 30 vs base: screen 55W/13D/32L = 61.5%, confirmation
+200 paired fresh seed 97W/28D/75L = 55.5%; combined 300 games 57.5%.
+Window 50 screen: 52.5%. **Default aspiration window 15 -> 30 adopted.**
+The narrow window was a real brake: frequent fail-high/low re-searches
+ate the time budget. Next: re-anchor vs Stockfish at 1s/move (step 4),
+then widen/narrow around 30 and re-screen margins at the new window.
