@@ -223,3 +223,13 @@ remaining levers with expected value above match noise are NPS
 (incremental PST/material in make/unmake) and Texel tuning on independent
 positions. generateMoves pre-allocation was measured worse (125-129k vs
 135-139k nps) and reverted.
+
+**Incremental PST prototype (2026-12-29): correct but slower, reverted.**
+PST/material sums maintained in makeMove (undo-restored, registration at
+search root, fuzz-verified: 23,793 random-playout positions and a full
+depth-6 search with per-make/unmake verification, zero mismatches, identical
+node count 1,711,527). NPS nevertheless fell ~128k vs ~135.5k baseline:
+the evaluateFast loop still runs for mobility/pawn masks, so the saved table
+lookups are worth less than the makeMove update cost. The remaining NPS
+lever is removing work from the leaf loop itself (mobility scans), which
+changes evaluation and therefore needs a match gate, not just a benchmark.
