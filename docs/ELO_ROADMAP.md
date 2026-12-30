@@ -319,3 +319,12 @@ hardCap 1.5 screen: 53.0% at 190.6 ms/move; confirmation 200 paired
 hardCap 2.0 screen 50.5%. **Default budget hardCap 3.0 -> 1.5 adopted.**
 Long re-searches under the old cap hurt on average. Next: re-anchor,
 outcome-labelled Texel.
+
+**Re-anchor 2026-12-30 (window 30 + hardCap 1.5, same protocol):**
+vs SF2200 24W/7D/9L = 68.8% (~2337); SF2400 10W/14D/16L = 42.5% (~2347);
+SF2600 5W/10D/25L = 25.0% (~2409). Mixed vs 2026-12-29 anchor (63.7/46.2/
+37.5): per-level noise at 40 games is ~+-80 Elo, so the external anchor
+cannot resolve the hardCap gain alone; combined 29+30 anchors: 66.3% /
+44.4% / 31.3%. Working point remains ~2380-2400 SF UCI_Elo at 300ms.
+Self-play gates (300 paired each) remain the sharper instrument at this
+throughput. Raw games: bench/results/anchor-2026-12-30/.
