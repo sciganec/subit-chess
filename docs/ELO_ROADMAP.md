@@ -299,3 +299,14 @@ the gate. Day balance: aspiration 30 adopted (+57.5%/300g, re-anchor
 working point ~2360 -> ~2400), +5% NPS earlier; everything else neutral
 or rejected with records above. Next: time-management investigation
 (mobility paradox), outcome-labelled Texel, combined rfp+window sample.
+
+**Time management + mobility paradox resolved (2026-12-29 evening).**
+basefixed (adaptive budget off) 45.5%, soft80 48.0%: adaptive budget is
+healthy. reserve 54.5% but spends 222 vs 199 ms/move - not adopted without
+equal-time check. Mobility-off retested at aspiration window 30: screen
+52.0%, confirmation 200 paired 49.8% (300 total 50.5%) vs 32.0% at window
+15. The paradox was interaction with the narrow window, not time
+management. Mobility removal is neutral at window 30; mobility stays on.
+C64-TRIT telemetry adapter implemented per spec (observational only,
+101,670 checks). Next: outcome-labelled Texel, reserve equal-time check,
+combined rfp150+reserve candidate.
