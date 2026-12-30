@@ -336,3 +336,9 @@ absurd weights (bishopPair -17.7, kingOpenFile 152.6, tempo 44.5);
 match screen 100 paired @10k nodes: 19.0% (15W/8D/77L). Rejected
 decisively. Static-eval fitting, whether to Stockfish labels or to
 self-play outcomes at this scale, does not transfer into search.
+
+**Margins/window retested under hardCap 1.5 (2026-12-30).** rfp150 45.0%,
+rfp180 47.0% (100 paired @200ms each) -- the weak positive under hardCap
+3.0 does not survive; rfp default 120 final. Window22 48.0%; window40
+screen 52.0%, confirmation 200 paired 51.5%, total 300 games 51.7% --
+below gate, window default stays 30.
