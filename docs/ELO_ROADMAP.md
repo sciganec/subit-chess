@@ -310,3 +310,12 @@ management. Mobility removal is neutral at window 30; mobility stays on.
 C64-TRIT telemetry adapter implemented per spec (observational only,
 101,670 checks). Next: outcome-labelled Texel, reserve equal-time check,
 combined rfp150+reserve candidate.
+
+**Reserve equal-time + hardCap adopted (2026-12-30).**
+Reserve variants (hardCap 4.5) scored 53-63.5% but all spent ~222 vs
+199 ms/move; softFrac/maxBank/minAllow did not equalize mean time.
+hardCap 1.5 screen: 53.0% at 190.6 ms/move; confirmation 200 paired
+90W/42D/68L = 55.5% at 191.2 vs 199.2 ms/move; total 300 games 54.7%.
+hardCap 2.0 screen 50.5%. **Default budget hardCap 3.0 -> 1.5 adopted.**
+Long re-searches under the old cap hurt on average. Next: re-anchor,
+outcome-labelled Texel.

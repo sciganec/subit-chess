@@ -30,7 +30,7 @@ import { classifyTrace } from './belnap.mjs';
 export const BUDGET_DEFAULTS = Object.freeze({
   softFrac: 0.6,        // share of the allowance after which a stable decision may stop
   hardFrac: 2.0,        // hard cap as a multiple of the allowance
-  hardCap: 3.0,         // ... and as a multiple of the nominal budget
+  hardCap: 1.5,         // ... and as a multiple of the nominal budget (3.0->1.5: 54.7%/300 paired @200ms at less mean time, ELO_ROADMAP 2026-12-30)
   minAllow: 0.3,        // floor of the allowance (fraction of nominal) when the bank is overdrawn
   maxBank: 6,           // bank ceiling, in nominal moves
   stableScoreCp: 30,    // drift between iterations that still counts as stable
