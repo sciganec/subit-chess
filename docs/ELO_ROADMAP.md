@@ -328,3 +328,11 @@ cannot resolve the hardCap gain alone; combined 29+30 anchors: 66.3% /
 44.4% / 31.3%. Working point remains ~2380-2400 SF UCI_Elo at 300ms.
 Self-play gates (300 paired each) remain the sharper instrument at this
 throughput. Raw games: bench/results/anchor-2026-12-30/.
+
+**Outcome Texel rejected (2026-12-30).** 240 self-play games @8k nodes,
+9963 sampled positions labelled by game result, split by game 200/40.
+Coordinate tuning improved held-out MSE 0.1194 -> 0.1131 but produced
+absurd weights (bishopPair -17.7, kingOpenFile 152.6, tempo 44.5);
+match screen 100 paired @10k nodes: 19.0% (15W/8D/77L). Rejected
+decisively. Static-eval fitting, whether to Stockfish labels or to
+self-play outcomes at this scale, does not transfer into search.
