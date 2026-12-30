@@ -288,3 +288,14 @@ UCI_Elo terms at 300ms/move, working point ~2400 (was ~2360, range
 2250-2540). Raw games: bench/results/anchor-2026-12-29/. Next levers:
 window fine-tune around 30, margins re-screen at new window, time
 management investigation (mobility paradox), outcome-labelled Texel.
+
+**Window fine-tune and margins at window 30 (2026-12-29).**
+asp22 vs base 51.0%, asp40 42.0% (100 paired @200ms each): window 30 stays.
+Futility margin 90 and 150: 49.5% each, default 120 stays. RFP margin:
+90 -> 45.5%, 150 screen 55.0%, confirmations 52.8% and 49.5% (500 games
+total 51.9%), 180 screen 53.5%. Weak positive, CI includes 50%: rfp
+default stays 120 until a larger sample or a combined candidate clears
+the gate. Day balance: aspiration 30 adopted (+57.5%/300g, re-anchor
+working point ~2360 -> ~2400), +5% NPS earlier; everything else neutral
+or rejected with records above. Next: time-management investigation
+(mobility paradox), outcome-labelled Texel, combined rfp+window sample.
