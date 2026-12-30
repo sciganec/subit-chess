@@ -18,9 +18,9 @@ function check(name, cond, extra = '') {
 {
   const a = allocateTime({ nominalMs: 100, bankMs: 0 });
   check('allowance = nominal with an empty bank', a.allowMs === 100);
-  check('soft = 0.6 allowance, hard = 2.0 allowance', a.softMs === 60 && a.hardMs === 200, `soft=${a.softMs} hard=${a.hardMs}`);
+  check('soft = 0.6 allowance, hard capped at 1.5x nominal', a.softMs === 60 && a.hardMs === 150, `soft=${a.softMs} hard=${a.hardMs}`);
   const rich = allocateTime({ nominalMs: 100, bankMs: 1000 });
-  check('hard cap never exceeds 3x nominal, however large the bank', rich.hardMs === 300, `hard=${rich.hardMs}`);
+  check('hard cap never exceeds 1.5x nominal, however large the bank', rich.hardMs === 150, `hard=${rich.hardMs}`);
   const poor = allocateTime({ nominalMs: 100, bankMs: -500 });
   check('an overdrawn bank still leaves the 0.3 allowance floor', poor.allowMs === 30 && poor.hardMs === 60, `allow=${poor.allowMs} hard=${poor.hardMs}`);
   check('soft <= hard in every case', [-500, -50, 0, 50, 1000].every((b) => { const x = allocateTime({ nominalMs: 100, bankMs: b }); return x.softMs <= x.hardMs; }));

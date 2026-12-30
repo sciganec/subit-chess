@@ -13,6 +13,33 @@ Statuses:
 
 ---
 
+## [3.0.21] — 2026-12-30
+
+Elo roadmap release: two confirmed strength gains, measurement integrity
+work, and a systematically closed set of negative screens. Full record:
+`docs/ELO_ROADMAP.md`; release notes: `docs/RELEASE_v3.0.21.md`.
+
+- **Changed (strength):** aspiration window 15 -> 30 (57.5% over 300
+  paired games @200ms/move, ~+50 Elo self-play).
+- **Changed (strength):** time-budget hardCap 3.0 -> 1.5 (54.7% over 300
+  paired @200ms at less mean time, 191 vs 199 ms/move, ~+33 Elo).
+- **Changed (speed):** ~+5% NPS at identical node counts (leaf table
+  signature and scoreMoves config hoisting).
+- **Added:** 600-position opening suite (`bench/fens/openings-large.epd`),
+  paired game scheduling in `bench/match.mjs`, C64-TRIT telemetry adapter
+  with tests (`src/engine/c64trit.mjs`, 101,670 checks; search untouched,
+  no Elo claim).
+- **Measured:** external anchor vs Stockfish 19 `UCI_Elo` at 300ms/move:
+  ~2360 working point before, ~2380-2400 after (per-level noise ~+-80 Elo
+  at 40 games; self-play gates are the sharper instrument).
+- **Rejected with confirmation (defaults unchanged):** captureHist,
+  contHist, singular extension, ProbCut, hanging, gravity, structural
+  screens (lmrLog/iir/historyMalus), eval-weight and margin SPSA, Texel
+  distillation and outcome-Texel, TT 2^20, reserve time budgets, rfp
+  150/180 and window 22/40 under the new budget.
+
+---
+
 ## [3.0.20] — 2026-12-26
 
 Maintenance & consolidation release packaging all post-v3.0.19 work (UCI quit/EOF hang fix, parallel `--workers` match/SPRT harness, SPSA tuner, Phase 1 screen artifacts, Agent B audits) plus repository cleanup. **No engine default behavior changes and no new Elo/strength claim.**

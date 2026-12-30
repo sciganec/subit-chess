@@ -6,12 +6,12 @@ UI that shows what the engine is actually thinking.
 
 Single-file HTML — no build step for the end user, no server, no CDN, no network access.
 
-**Latest release: v3.0.20** — consolidated release with repo cleanup, Phase 1 hook screens & audit docs, UCI hang fix, SPSA/SPRT parallel harness (`--workers`), KPK bitbase (opt-in), opening book (`OwnBook`, opt-in), and clean single-artifact packaging. No default behavior changes and no new Elo/strength claim.
-Release notes: [`CHANGELOG.md`](CHANGELOG.md) — [3.0.20], [3.0.19] and [3.0.18].
+**Latest release: v3.0.21** — measured-strength release: aspiration window 15→30 (57.5% over 300 paired games @200 ms/move) and time-budget hardCap 3.0→1.5 (54.7% over 300 paired at less mean time), ~+5% NPS, 600-position opening suite with paired scheduling, C64-TRIT telemetry adapter with tests. External anchor ≈2380–2400 in Stockfish `UCI_Elo` terms at 300 ms/move. Rejected candidates recorded with numbers.
+Release notes: [`docs/RELEASE_v3.0.21.md`](docs/RELEASE_v3.0.21.md), [`CHANGELOG.md`](CHANGELOG.md) — [3.0.21], [3.0.20] and [3.0.19]. Full experiment record: [`docs/ELO_ROADMAP.md`](docs/ELO_ROADMAP.md).
 
 ## Quick start
 
-Open `src/subit_chess_v3.0.20.html` in any modern browser (double-click works; the file is
+Open `src/subit_chess_v3.0.21.html` in any modern browser (double-click works; the file is
 fully self-contained).
 
 ```
